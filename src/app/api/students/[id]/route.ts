@@ -29,32 +29,51 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return apiError("Invalid student data");
   const data = parsed.data;
-  const student = await prisma.student.update({
-    where: { id },
-    data: {
-      ...(data.studentId ? { studentId: data.studentId } : {}),
-      ...(data.phone !== undefined ? { phone: data.phone } : {}),
-      ...(data.address !== undefined ? { address: data.address } : {}),
-      ...(data.status ? { status: data.status } : {}),
-      ...(data.name || data.email
-        ? {
-            user: {
-              update: {
-                ...(data.name ? { name: data.name } : {}),
-                ...(data.email ? { email: data.email.toLowerCase() } : {}),
+  try {
+    const student = await prisma.student.update({
+      where: { id },
+      data: {
+        ...(data.studentId ? { studentId: data.studentId } : {}),
+        ...(data.phone !== undefined ? { phone: data.phone } : {}),
+        ...(data.address !== undefined ? { address: data.address } : {}),
+        ...(data.status ? { status: data.status } : {}),
+        ...(data.name || data.email
+          ? {
+              user: {
+                update: {
+                  ...(data.name ? { name: data.name } : {}),
+                  ...(data.email ? { email: data.email.trim().toLowerCase() } : {}),
+                },
               },
-            },
-          }
-        : {}),
-    },
-    include: { user: true, enrollments: { include: { course: true } } },
-  });
-  return NextResponse.json(student);
+            }
+          : {}),
+      },
+      include: { user: true, enrollments: { include: { course: true } } },
+    });
+    return NextResponse.json(student);
+  } catch (error) {
+    console.error("Failed to update student", error);
+    if (error && typeof error === "object" && "code" in error) {
+      if (error.code === "P2002") {
+        return apiError("A user or student with these details already exists", 409);
+      }
+      if (error.code === "P2025") return apiError("Student not found", 404);
+    }
+    return apiError("Unable to update student. Please try again.", 500);
+  }
 }
 
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   if (!(await requireRole(request, ["ADMIN"]))) return apiError("Forbidden", 403);
   const { id } = await context.params;
-  await prisma.student.delete({ where: { id } });
-  return NextResponse.json({ success: true });
+  try {
+    await prisma.student.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Failed to delete student", error);
+    if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
+      return apiError("Student not found", 404);
+    }
+    return apiError("Unable to delete student. Please try again.", 500);
+  }
 }
