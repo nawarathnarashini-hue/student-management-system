@@ -85,6 +85,7 @@ export default function Home() {
             ))}
           </div>
         </div>
+        <img src="/campus.svg" alt="EduCore campus" className="absolute bottom-16 right-[-90px] w-[430px] opacity-30" />
         <p className="text-xs text-blue-300/60">© 2026 YMBA FutureGen</p>
       </section>
 
