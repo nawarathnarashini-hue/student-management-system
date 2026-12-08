@@ -132,7 +132,7 @@ export default function StudentPage() {
       <header className="h-[72px] border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between px-5">
           <div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-[#071a3d] text-white"><GraduationCap size={21} /></div><div><p className="font-bold text-slate-900">EduCore</p><p className="text-xs text-slate-400">Student portal</p></div></div>
-          <button onClick={logout} className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"><LogOut size={16} /><span className="hidden sm:inline">Sign out</span></button>
+          <div className="flex items-center gap-2"><a href="/calendar" className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"><CalendarDays size={16} /><span>My calendar</span></a><button onClick={logout} className="flex h-9 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50"><LogOut size={16} /><span className="hidden sm:inline">Sign out</span></button></div>
         </div>
       </header>
       <div className="mx-auto max-w-6xl px-5 py-8">

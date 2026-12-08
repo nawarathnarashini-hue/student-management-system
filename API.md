@@ -86,6 +86,17 @@ Create course body:
 
 Enrollment creation rejects duplicate registrations, inactive students or courses, and courses at capacity. The list response includes each enrollment's student and course details.
 
+## Academic Calendar
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/calendar-events?from=&to=` | Admin, Student | List events overlapping an ISO datetime range |
+| POST | `/api/calendar-events` | Admin | Create an academic event |
+| PATCH | `/api/calendar-events/:id` | Admin | Update an academic event |
+| DELETE | `/api/calendar-events/:id` | Admin | Delete an academic event |
+
+Events support `CLASS`, `EXAM`, `ASSIGNMENT`, `MEETING`, `HOLIDAY`, and `OTHER` categories. Start/end values must be ISO datetimes with a timezone offset, and end must be after start. The calendar UI displays times in `Asia/Colombo`. Student responses include events for their enrolled courses and general holiday/other academic events; administrator-only events are not exposed to students.
+
 ## Dashboard
 
 ### GET /api/stats

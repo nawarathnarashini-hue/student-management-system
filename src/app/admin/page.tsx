@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  BarChart3, BookOpen, ClipboardList, GraduationCap, LayoutDashboard, LogOut,
+  BarChart3, BookOpen, CalendarDays, ClipboardList, GraduationCap, LayoutDashboard, LogOut,
   Menu, Pencil, Plus, Search, Users, Eye, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -356,6 +356,7 @@ export default function AdminPage() {
     { id: "students" as const, label: "Students", icon: Users },
     { id: "courses" as const, label: "Courses", icon: BookOpen },
     { id: "enrollments" as const, label: "Enrollments", icon: ClipboardList },
+    { id: "calendar" as const, label: "Calendar", icon: CalendarDays },
   ];
   const statCards: Array<{ label: string; value: number; icon: LucideIcon; style: string }> = [
     { label: "Total students", value: stats.students, icon: Users, style: "bg-blue-50 text-blue-600" },
@@ -378,7 +379,7 @@ export default function AdminPage() {
         </div>
         <nav className="space-y-1">
           {nav.map((item) => (
-            <button key={item.id} onClick={() => { setTab(item.id); setMenuOpen(false); }} className={`flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm transition ${tab === item.id ? "bg-blue-500 text-white" : "text-blue-100/70 hover:bg-white/5 hover:text-white"}`}>
+            <button key={item.id} onClick={() => { setMenuOpen(false); if (item.id === "calendar") router.push("/calendar"); else setTab(item.id); }} className={`flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm transition ${tab === item.id ? "bg-blue-500 text-white" : "text-blue-100/70 hover:bg-white/5 hover:text-white"}`}>
               <item.icon size={18} />{item.label}
             </button>
           ))}

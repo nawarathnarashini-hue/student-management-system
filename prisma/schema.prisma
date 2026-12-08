@@ -30,6 +30,15 @@ enum CourseType {
   ONLINE
 }
 
+enum CalendarEventCategory {
+  CLASS
+  EXAM
+  ASSIGNMENT
+  MEETING
+  HOLIDAY
+  OTHER
+}
+
 model User {
   id        String   @id @default(cuid())
   name      String
@@ -69,6 +78,7 @@ model Course {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   enrollments Enrollment[]
+  events      CalendarEvent[]
 }
 
 model Enrollment {
@@ -81,4 +91,21 @@ model Enrollment {
   course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@unique([studentId, courseId])
+}
+
+model CalendarEvent {
+  id          String                @id @default(cuid())
+  title       String
+  description String?
+  category    CalendarEventCategory @default(OTHER)
+  location    String?
+  startAt     DateTime              @db.Timestamptz(3)
+  endAt       DateTime              @db.Timestamptz(3)
+  courseId    String?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  course      Course?               @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([startAt])
+  @@index([courseId, startAt])
 }
