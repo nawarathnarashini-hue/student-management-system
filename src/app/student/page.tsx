@@ -19,6 +19,12 @@ export default function StudentPage() {
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState("");
 
+  function courseImage(code: string, title: string) {
+    if (/CS|COMPUT|SOFTWARE/i.test(`${code} ${title}`)) return "/course-cs.svg";
+    if (/BUSINESS|MANAGEMENT|MARKETING/i.test(`${code} ${title}`)) return "/course-business.svg";
+    return "/course-language.svg";
+  }
+
   async function load() {
     const res = await fetch("/api/students/me");
     if (res.status === 401 || res.status === 403) { router.replace("/"); return; }
@@ -70,7 +76,7 @@ export default function StudentPage() {
           </aside>
           <section>
             <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">My courses</h2><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{profile.enrollments.length} enrolled</span></div>
-            <div className="grid gap-4 md:grid-cols-2">{profile.enrollments.map((item) => <article key={item.id} className="rounded-2xl border border-slate-200 bg-white p-5"><div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-600"><BookOpen size={19} /></div><p className="mt-5 text-xs font-bold text-blue-600">{item.course.code}</p><h3 className="mt-1 font-bold text-slate-900">{item.course.title}</h3><p className="mt-2 text-sm text-slate-500">{item.course.instructor}</p><div className="mt-5 border-t border-slate-100 pt-4 text-xs font-semibold text-slate-500">{item.course.credits} CREDITS</div></article>)}</div>
+            <div className="grid gap-4 md:grid-cols-2">{profile.enrollments.map((item) => <article key={item.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><img src={courseImage(item.course.code, item.course.title)} alt="" className="h-36 w-full object-cover" /><div className="p-5"><div className="flex items-center justify-between"><p className="text-xs font-bold text-blue-600">{item.course.code}</p><div className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600"><BookOpen size={17} /></div></div><h3 className="mt-2 font-bold text-slate-900">{item.course.title}</h3><p className="mt-2 text-sm text-slate-500">{item.course.instructor}</p><div className="mt-5 border-t border-slate-100 pt-4 text-xs font-semibold text-slate-500">{item.course.credits} CREDITS</div></div></article>)}</div>
             {!profile.enrollments.length && <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center"><BookOpen className="mx-auto text-slate-300" size={32} /><p className="mt-3 text-sm text-slate-500">You are not enrolled in any courses yet.</p></div>}
           </section>
         </div>
