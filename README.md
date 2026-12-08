@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# EduCore Student Management System
 
-## Getting Started
+A professional full-stack student management application built with Next.js, PostgreSQL and Prisma.
 
-First, run the development server:
+## Features
+
+- JWT access and refresh authentication with HTTP-only cookies
+- Password hashing and server-side role authorization
+- Admin dashboard with key statistics
+- Searchable, filterable and paginated student and course management
+- Course classification with Core, Elective, Practical and Online types
+- Student/course enrollment management
+- Student profile management and personal course view
+- Docker Compose setup, migrations and seed data
+
+## Test credentials
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@educore.edu` | `Admin@123` |
+| Student | `student@educore.edu` | `Student@123` |
+
+## Local setup
+
+1. Install dependencies:
+   ```bash
+   npm install
+   ```
+2. Copy environment variables:
+   ```bash
+   copy .env.example .env
+   ```
+3. Start PostgreSQL locally or update `DATABASE_URL` in `.env`.
+4. Apply migrations and seed the database:
+   ```bash
+   npm run prisma:generate
+   npx prisma migrate deploy
+   npm run seed
+   ```
+5. Start the application:
+   ```bash
+   npm run dev
+   ```
+6. Open `http://localhost:3000`.
+
+## Docker
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+docker compose up --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The application will be available at `http://localhost:3000`. The container applies migrations and runs seed data on startup.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+To stop and remove containers:
+```bash
+docker compose down
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Environment variables
 
-## Learn More
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `JWT_SECRET` | Secret used to sign JWT access and refresh tokens |
 
-To learn more about Next.js, take a look at the following resources:
+Never commit `.env` or real secrets. Use `.env.example` as the template.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## API
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+See [API.md](./API.md) for endpoint details.
 
-## Deploy on Vercel
+## Database
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Prisma schema: `prisma/schema.prisma`  
+SQL migration: `prisma/migrations/20261208000000_init/migration.sql`  
+Seed script: `prisma/seed.mjs`
