@@ -5,7 +5,9 @@ A professional full-stack student management application built with Next.js, Pos
 ## Features
 
 - JWT access and refresh authentication with HTTP-only cookies
+- Hashed, single-use refresh-token rotation and session revocation
 - Password hashing and server-side role authorization
+- Admin account settings with password change and session invalidation
 - Admin dashboard with key statistics
 - Searchable, filterable and paginated student and course management
 - Course classification with Core, Elective, Practical and Online types
@@ -46,6 +48,10 @@ A professional full-stack student management application built with Next.js, Pos
 
 ## Docker
 
+1. Copy `.env.example` to `.env`.
+2. Replace the database password and JWT secret with private values before starting.
+3. Keep `DATABASE_URL` host set to `db` when running the app in Docker Compose.
+
 ```bash
 docker compose up --build
 ```
@@ -57,14 +63,19 @@ To stop and remove containers:
 docker compose down
 ```
 
+The database port is bound to `127.0.0.1` for local development. No credentials are embedded in the image or Compose configuration.
+
 ## Environment variables
 
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string |
-| `JWT_SECRET` | Secret used to sign JWT access and refresh tokens |
+| `JWT_SECRET` | At least 32 random bytes, used to sign JWT access and refresh tokens |
+| `POSTGRES_DB` | Docker PostgreSQL database name |
+| `POSTGRES_USER` | Docker PostgreSQL user |
+| `POSTGRES_PASSWORD` | Unique Docker PostgreSQL password |
 
-Never commit `.env` or real secrets. Use `.env.example` as the template.
+Copy `.env.example` to `.env`, replace every placeholder, and never commit `.env` or real secrets. Generate a JWT secret with `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. For local app development outside Docker, change the host in `DATABASE_URL` from `db` to `localhost`.
 
 ## API
 
@@ -73,5 +84,14 @@ See [API.md](./API.md) for endpoint details.
 ## Database
 
 Prisma schema: `prisma/schema.prisma`  
-SQL migration: `prisma/migrations/20261208000000_init/migration.sql`  
+Migrations: `prisma/migrations/`
 Seed script: `prisma/seed.mjs`
+
+## Integration checks
+
+Start the application and database, then run:
+```bash
+npm run test:integration
+```
+
+The smoke suite checks authentication, refresh-token rotation/replay rejection, role authorization, student/course/enrollment/calendar CRUD, validation and student calendar visibility. It creates uniquely named temporary records and removes them afterward. Set `TEST_BASE_URL`, `TEST_ADMIN_EMAIL`, and `TEST_ADMIN_PASSWORD` when using a non-default server or admin account.
