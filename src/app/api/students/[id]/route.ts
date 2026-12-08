@@ -18,7 +18,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   const { id } = await context.params;
   const student = await prisma.student.findUnique({
     where: { id },
-    include: { user: true, enrollments: { include: { course: true } } },
+    include: { user: { select: { name: true, email: true } }, enrollments: { include: { course: true } } },
   });
   return student ? NextResponse.json(student) : apiError("Student not found", 404);
 }
@@ -48,7 +48,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
             }
           : {}),
       },
-      include: { user: true, enrollments: { include: { course: true } } },
+      include: { user: { select: { name: true, email: true } }, enrollments: { include: { course: true } } },
     });
     return NextResponse.json(student);
   } catch (error) {

@@ -48,7 +48,7 @@ export async function GET(request: NextRequest) {
   const [items, total] = await Promise.all([
     prisma.enrollment.findMany({
       where,
-      include: { student: { include: { user: true } }, course: true },
+      include: { student: { include: { user: { select: { name: true, email: true } } } }, course: true },
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -82,7 +82,7 @@ export async function POST(request: NextRequest) {
     if (course._count.enrollments >= course.capacity) return apiError("Course is at capacity", 409);
     const enrollment = await prisma.enrollment.create({
       data: { studentId, courseId },
-      include: { student: { include: { user: true } }, course: true },
+      include: { student: { include: { user: { select: { name: true, email: true } } } }, course: true },
     });
     return NextResponse.json(enrollment, { status: 201 });
   } catch (error) {

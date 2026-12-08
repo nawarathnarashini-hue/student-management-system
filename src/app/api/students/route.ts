@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
   const [items, total] = await Promise.all([
     prisma.student.findMany({
       where,
-      include: { user: true, enrollments: { include: { course: true } } },
+      include: { user: { select: { name: true, email: true } }, enrollments: { include: { course: true } } },
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
           },
         },
       },
-      include: { user: true, enrollments: { include: { course: true } } },
+      include: { user: { select: { name: true, email: true } }, enrollments: { include: { course: true } } },
     });
     return NextResponse.json(student, { status: 201 });
   } catch (error) {

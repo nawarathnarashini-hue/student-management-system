@@ -11,8 +11,8 @@ import type { LucideIcon } from "lucide-react";
 type Student = {
   id: string;
   studentId: string;
-  phone?: string;
-  address?: string;
+  phone?: string | null;
+  address?: string | null;
   createdAt: string;
   status: "ACTIVE" | "INACTIVE" | "GRADUATED";
   user: { name: string; email: string };
