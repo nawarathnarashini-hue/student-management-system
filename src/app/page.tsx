@@ -1,79 +1,146 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, CheckCircle2, GraduationCap, LockKeyhole, Mail } from "lucide-react";
+
 export default function Home() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/me").then(async (res) => {
+      if (!res.ok) return;
+      const text = await res.text();
+      if (!text) return;
+      let user;
+      try {
+        user = JSON.parse(text);
+      } catch {
+        return;
+      }
+      router.replace(user.role === "ADMIN" ? "/admin" : "/student");
+    });
+  }, [router]);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setError("");
+    setLoading(true);
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+    const text = await response.text();
+    let data: { error?: string; user?: { role: "ADMIN" | "STUDENT" } } = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      setLoading(false);
+      setError("The server returned an unexpected response. Please try again.");
+      return;
+    }
+    setLoading(false);
+    if (!response.ok) {
+      setError(data.error ?? "Unable to sign in");
+      return;
+    }
+    if (!data.user) {
+      setError("Unable to determine your account role.");
+      return;
+    }
+    router.replace(data.user.role === "ADMIN" ? "/admin" : "/student");
+  }
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-100 p-6">
-      <div className="grid w-full max-w-5xl overflow-hidden rounded-2xl bg-white shadow-xl md:grid-cols-2">
-
-        {/* Left Side */}
-        <div className="flex flex-col justify-center bg-blue-950 p-10 text-white">
-          <h1 className="mb-6 text-3xl font-bold">
-            Student Management System
-          </h1>
-
-          <p className="mb-8 text-blue-100">
-            Manage students, courses and enrollments easily
-            with our smart education platform.
-          </p>
-
-          <div className="space-y-4 text-sm text-blue-100">
-            <p>✓ Student Management</p>
-            <p>✓ Course Management</p>
-            <p>✓ Secure Login System</p>
-            <p>✓ Easy Enrollment Management</p>
+    <main className="min-h-screen bg-[#f4f7fb] lg:grid lg:grid-cols-[43%_57%]">
+      <section className="relative hidden overflow-hidden bg-[#071a3d] px-12 py-10 text-white lg:flex lg:flex-col">
+        <div className="absolute -left-24 bottom-16 h-72 w-72 rounded-full border border-white/5" />
+        <div className="absolute -left-8 bottom-32 h-72 w-72 rounded-full border border-white/5" />
+        <div className="flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-blue-500">
+            <GraduationCap size={24} />
           </div>
-
-          <p className="mt-16 text-xs text-blue-300">
-            YMBA FutureGen Technical Assignment
-          </p>
+          <div>
+            <p className="font-bold tracking-wide">EduCore</p>
+            <p className="text-xs text-blue-200">FutureGen Education</p>
+          </div>
         </div>
-
-        {/* Right Side */}
-        <div className="flex flex-col justify-center p-10">
-          <h2 className="text-3xl font-bold text-slate-900">
-            Welcome Back!
-          </h2>
-
-          <p className="mb-8 mt-2 text-slate-500">
-            Please sign in to your account.
+        <div className="my-auto max-w-md pb-8">
+          <p className="mb-5 text-sm font-semibold uppercase tracking-[0.25em] text-blue-300">Student Management</p>
+          <h1 className="text-5xl font-semibold leading-[1.08]">Everything your campus needs.</h1>
+          <p className="mt-6 max-w-sm text-base leading-7 text-blue-100/75">
+            A clear, secure workspace for managing students, courses and academic progress.
           </p>
+          <div className="mt-10 space-y-4 text-sm text-blue-50">
+            {["Centralized student records", "Effortless course administration", "Real-time enrollment insights"].map((item) => (
+              <div className="flex items-center gap-3" key={item}>
+                <CheckCircle2 size={18} className="text-blue-400" />
+                {item}
+              </div>
+            ))}
+          </div>
+        </div>
+        <p className="text-xs text-blue-300/60">© 2026 YMBA FutureGen</p>
+      </section>
 
-          <form className="space-y-5">
-            <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-700">
-                Email Address
-              </label>
-
-              <input
-                type="email"
-                placeholder="Enter your email"
-                className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600"
-              />
+      <section className="flex min-h-screen items-center justify-center px-6 py-12">
+        <div className="w-full max-w-[420px]">
+          <div className="mb-10 flex items-center gap-3 lg:hidden">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#071a3d] text-white">
+              <GraduationCap size={22} />
             </div>
+            <span className="font-bold text-slate-900">EduCore</span>
+          </div>
+          <p className="mb-2 text-sm font-semibold text-blue-600">Welcome back</p>
+          <h2 className="text-3xl font-bold text-slate-950">Sign in to your account</h2>
+          <p className="mt-2 text-sm text-slate-500">Enter your details to access the platform.</p>
 
+          <form onSubmit={submit} className="mt-8 space-y-5">
             <div>
-              <label className="mb-2 block text-sm font-semibold text-slate-700">
-                Password
-              </label>
-
-              <input
-                type="password"
-                placeholder="Enter your password"
-                className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-blue-600"
-              />
+              <label className="mb-2 block text-sm font-semibold text-slate-700">Email address</label>
+              <div className="relative">
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                <input
+                  required
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@school.edu"
+                  className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                />
+              </div>
             </div>
-
+            <div>
+              <label className="mb-2 block text-sm font-semibold text-slate-700">Password</label>
+              <div className="relative">
+                <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
+                <input
+                  required
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                  className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                />
+              </div>
+            </div>
+            {error && <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</div>}
             <button
-              type="button"
-              className="w-full rounded-lg bg-blue-700 py-3 font-semibold text-white hover:bg-blue-800"
+              disabled={loading}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1768d4] text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:opacity-60"
             >
-              Sign In
+              {loading ? "Signing in..." : "Sign in"}
+              {!loading && <ArrowRight size={17} />}
             </button>
           </form>
-
-          <p className="mt-8 text-center text-xs text-slate-400">
-            © 2026 Student Management System
-          </p>
+          <p className="mt-8 text-center text-xs text-slate-400">Protected access · Authorized personnel only</p>
         </div>
-      </div>
+      </section>
     </main>
   );
 }
