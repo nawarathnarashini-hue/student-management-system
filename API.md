@@ -80,8 +80,11 @@ Create course body:
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| POST | `/api/enrollments` | Admin | Enroll a student in a course |
+| GET | `/api/enrollments?search=&studentId=&courseId=&page=&pageSize=` | Admin | Search, filter and paginate enrollments |
+| POST | `/api/enrollments` | Admin | Enroll an active student in an active course |
 | DELETE | `/api/enrollments/:id` | Admin | Remove an enrollment |
+
+Enrollment creation rejects duplicate registrations, inactive students or courses, and courses at capacity. The list response includes each enrollment's student and course details.
 
 ## Dashboard
 

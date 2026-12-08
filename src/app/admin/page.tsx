@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  BarChart3, BookOpen, GraduationCap, LayoutDashboard, LogOut,
+  BarChart3, BookOpen, ClipboardList, GraduationCap, LayoutDashboard, LogOut,
   Menu, Pencil, Plus, Search, Users, Eye, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -32,6 +32,15 @@ type Course = {
   startDate?: string | null;
   endDate?: string | null;
   _count?: { enrollments: number };
+};
+
+type Enrollment = {
+  id: string;
+  createdAt: string;
+  studentId: string;
+  courseId: string;
+  student: { id: string; studentId: string; user: { name: string; email: string } };
+  course: { id: string; code: string; title: string; credits: number };
 };
 
 function formatCourseDate(value?: string | null) {
@@ -66,7 +75,7 @@ type DashboardStats = {
 
 export default function AdminPage() {
   const router = useRouter();
-  const [tab, setTab] = useState<"dashboard" | "students" | "courses">("dashboard");
+  const [tab, setTab] = useState<"dashboard" | "students" | "courses" | "enrollments">("dashboard");
   const [stats, setStats] = useState<DashboardStats>({
     students: 0,
     courses: 0,
@@ -78,6 +87,10 @@ export default function AdminPage() {
   });
   const [students, setStudents] = useState<Student[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
+  const [enrollmentTotal, setEnrollmentTotal] = useState(0);
+  const [enrollmentStudents, setEnrollmentStudents] = useState<Student[]>([]);
+  const [enrollmentCourses, setEnrollmentCourses] = useState<Course[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
   const [modal, setModal] = useState<"student" | "course" | "enroll" | "edit-student" | "view-student" | "edit-course" | "view-course" | null>(null);
@@ -90,6 +103,10 @@ export default function AdminPage() {
   const [courseSearch, setCourseSearch] = useState("");
   const [courseStatus, setCourseStatus] = useState("ALL");
   const [courseType, setCourseType] = useState("ALL");
+  const [enrollmentSearch, setEnrollmentSearch] = useState("");
+  const [enrollmentStudentId, setEnrollmentStudentId] = useState("");
+  const [enrollmentCourseId, setEnrollmentCourseId] = useState("");
+  const [enrollmentPage, setEnrollmentPage] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -114,12 +131,21 @@ export default function AdminPage() {
   }
 
   const load = useCallback(async () => {
-    const [statsRes, studentsRes, coursesRes] = await Promise.all([
+    const [statsRes, studentsRes, coursesRes, enrollmentsRes, enrollmentStudentsRes, enrollmentCoursesRes] = await Promise.all([
       fetch("/api/stats"),
       fetch(`/api/students?search=${encodeURIComponent(search)}&status=${status}&page=${studentPage}&pageSize=10`),
       fetch(`/api/courses?search=${encodeURIComponent(courseSearch)}&status=${courseStatus}&courseType=${courseType}&page=${coursePage}&pageSize=9`),
+      tab === "enrollments"
+        ? fetch(`/api/enrollments?search=${encodeURIComponent(enrollmentSearch)}&studentId=${encodeURIComponent(enrollmentStudentId)}&courseId=${encodeURIComponent(enrollmentCourseId)}&page=${enrollmentPage}&pageSize=10`)
+        : Promise.resolve(null),
+      tab === "enrollments" || modal === "enroll"
+        ? fetch("/api/students?status=ALL&page=1&pageSize=50")
+        : Promise.resolve(null),
+      tab === "enrollments" || modal === "enroll"
+        ? fetch("/api/courses?status=ALL&courseType=ALL&page=1&pageSize=50")
+        : Promise.resolve(null),
     ]);
-    if ([statsRes.status, studentsRes.status, coursesRes.status].includes(401)) {
+    if ([statsRes.status, studentsRes.status, coursesRes.status, enrollmentsRes?.status, enrollmentStudentsRes?.status, enrollmentCoursesRes?.status].includes(401)) {
       router.replace("/");
       return;
     }
@@ -134,15 +160,34 @@ export default function AdminPage() {
       setCourses(data.items);
       setCourseTotal(data.total);
     }
+    if (enrollmentsRes?.ok) {
+      const data = await enrollmentsRes.json();
+      setEnrollments(data.items);
+      setEnrollmentTotal(data.total);
+    }
+    if (enrollmentStudentsRes?.ok) {
+      const data = await enrollmentStudentsRes.json();
+      setEnrollmentStudents(data.items);
+    }
+    if (enrollmentCoursesRes?.ok) {
+      const data = await enrollmentCoursesRes.json();
+      setEnrollmentCourses(data.items);
+    }
   }, [
     coursePage,
     courseSearch,
     courseStatus,
     courseType,
+    enrollmentCourseId,
+    enrollmentPage,
+    enrollmentSearch,
+    enrollmentStudentId,
+    modal,
     router,
     search,
     status,
     studentPage,
+    tab,
   ]);
 
   useEffect(() => {
@@ -277,7 +322,7 @@ export default function AdminPage() {
     const form = new FormData(event.currentTarget);
     const studentId = String(form.get("studentId") ?? "");
     const courseId = String(form.get("courseId") ?? "");
-    const selectedStudent = students.find((student) => student.id === studentId);
+    const selectedStudent = enrollmentStudents.find((student) => student.id === studentId);
     if (selectedStudent?.enrollments.some((item) => item.courseId === courseId)) {
       setMessage("This student is already enrolled in the selected course.");
       return;
@@ -294,10 +339,23 @@ export default function AdminPage() {
     load();
   }
 
+  async function deleteEnrollment(enrollment: Enrollment) {
+    if (!confirm(`Remove ${enrollment.student.user.name} from ${enrollment.course.title}?`)) return;
+    const response = await fetch(`/api/enrollments/${enrollment.id}`, { method: "DELETE" });
+    const data = await readJson(response);
+    if (!response.ok) {
+      setMessage(data.error ?? "Unable to remove enrollment.");
+      return;
+    }
+    setMessage("Enrollment removed");
+    load();
+  }
+
   const nav = [
     { id: "dashboard" as const, label: "Overview", icon: LayoutDashboard },
     { id: "students" as const, label: "Students", icon: Users },
     { id: "courses" as const, label: "Courses", icon: BookOpen },
+    { id: "enrollments" as const, label: "Enrollments", icon: ClipboardList },
   ];
   const statCards: Array<{ label: string; value: number; icon: LucideIcon; style: string }> = [
     { label: "Total students", value: stats.students, icon: Users, style: "bg-blue-50 text-blue-600" },
@@ -331,7 +389,7 @@ export default function AdminPage() {
       <section className="lg:ml-[248px]">
         <header className="flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-5 lg:px-8">
           <button onClick={() => setMenuOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border lg:hidden"><Menu size={20} /></button>
-          <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Admin workspace</p><p className="font-semibold">{tab === "dashboard" ? "Overview" : tab === "students" ? "Student directory" : "Course catalog"}</p></div>
+          <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Admin workspace</p><p className="font-semibold">{tab === "dashboard" ? "Overview" : tab === "students" ? "Student directory" : tab === "courses" ? "Course catalog" : "Enrollment management"}</p></div>
           <div className="grid h-9 w-9 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">A</div>
         </header>
 
@@ -367,7 +425,7 @@ export default function AdminPage() {
               </div>
               <div className="mt-6 grid gap-6 xl:grid-cols-2">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <div className="mb-4 flex items-center justify-between"><div><h2 className="font-bold">Recent enrollments</h2><p className="mt-1 text-xs text-slate-400">Latest course registrations</p></div><BookOpen size={18} className="text-blue-500" /></div>
+                  <div className="mb-4 flex items-center justify-between"><div><h2 className="font-bold">Recent enrollments</h2><p className="mt-1 text-xs text-slate-400">Latest course registrations</p></div><button onClick={() => setTab("enrollments")} className="text-sm font-semibold text-blue-600">View all</button></div>
                   {stats.recentEnrollments.map((enrollment) => <div key={enrollment.id} className="flex items-center gap-3 border-t border-slate-100 py-3 first:border-0"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">{enrollment.student.user.name.slice(0, 1)}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{enrollment.student.user.name}</p><p className="truncate text-xs text-slate-400">{enrollment.course.code} · {enrollment.course.title}</p></div><time className="shrink-0 text-xs text-slate-400">{new Date(enrollment.createdAt).toLocaleDateString("en-LK", { day: "numeric", month: "short", timeZone: "Asia/Colombo" })}</time></div>)}
                   {!stats.recentEnrollments.length && <p className="py-8 text-center text-sm text-slate-400">No enrollments yet</p>}
                 </div>
@@ -447,6 +505,40 @@ export default function AdminPage() {
               <div className="mt-5 flex items-center justify-between text-sm"><span className="text-slate-500">Page {coursePage} of {Math.max(1, Math.ceil(courseTotal / 9))}</span><div className="flex gap-2"><button disabled={coursePage === 1} onClick={() => setCoursePage((page) => page - 1)} className="rounded-lg border bg-white px-3 py-2 disabled:opacity-40">Previous</button><button disabled={coursePage >= Math.ceil(courseTotal / 9)} onClick={() => setCoursePage((page) => page + 1)} className="rounded-lg border bg-white px-3 py-2 disabled:opacity-40">Next</button></div></div>
             </>
           )}
+
+          {tab === "enrollments" && (
+            <>
+              <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div><h1 className="text-2xl font-bold">Enrollments</h1><p className="mt-1 text-sm text-slate-500">{enrollmentTotal} records found</p></div>
+                <button onClick={() => setModal("enroll")} className="flex h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white"><Plus size={17} />Enroll student</button>
+              </div>
+              <div className="mb-4 grid gap-3 md:grid-cols-[1fr_220px_220px]">
+                <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} /><input value={enrollmentSearch} onChange={(event) => { setEnrollmentPage(1); setEnrollmentSearch(event.target.value); }} placeholder="Search student, course or ID" className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-blue-500" /></div>
+                <select value={enrollmentStudentId} onChange={(event) => { setEnrollmentPage(1); setEnrollmentStudentId(event.target.value); }} className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm"><option value="">All students</option>{enrollmentStudents.map((student) => <option key={student.id} value={student.id}>{student.user.name} · {student.studentId}</option>)}</select>
+                <select value={enrollmentCourseId} onChange={(event) => { setEnrollmentPage(1); setEnrollmentCourseId(event.target.value); }} className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm"><option value="">All courses</option>{enrollmentCourses.map((course) => <option key={course.id} value={course.id}>{course.code} · {course.title}</option>)}</select>
+              </div>
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-4">Student</th><th className="px-5 py-4">Course</th><th className="px-5 py-4">Credits</th><th className="px-5 py-4">Enrolled</th><th className="px-5 py-4 text-right">Actions</th></tr></thead>
+                    <tbody>
+                      {enrollments.map((enrollment) => (
+                        <tr key={enrollment.id} className="border-b border-slate-100 last:border-0">
+                          <td className="px-5 py-4"><button onClick={() => { setEnrollmentStudentId(enrollment.student.id); setEnrollmentPage(1); }} className="text-left font-semibold hover:text-blue-600">{enrollment.student.user.name}</button><p className="mt-0.5 text-xs text-slate-400">{enrollment.student.studentId} · {enrollment.student.user.email}</p></td>
+                          <td className="px-5 py-4"><button onClick={() => { setEnrollmentCourseId(enrollment.course.id); setEnrollmentPage(1); }} className="text-left font-semibold hover:text-blue-600">{enrollment.course.code} · {enrollment.course.title}</button></td>
+                          <td className="px-5 py-4 text-slate-600">{enrollment.course.credits}</td>
+                          <td className="px-5 py-4 text-slate-500">{new Date(enrollment.createdAt).toLocaleDateString("en-LK", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Colombo" })}</td>
+                          <td className="px-5 py-4"><div className="flex justify-end"><button title="Remove enrollment" onClick={() => deleteEnrollment(enrollment)} className="grid h-8 w-8 place-items-center rounded-lg border border-red-100 text-red-500 hover:bg-red-50"><X size={15} /></button></div></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {!enrollments.length && <p className="py-12 text-center text-sm text-slate-400">No enrollments match your filters</p>}
+                <div className="flex items-center justify-between border-t border-slate-100 px-5 py-4 text-sm"><span className="text-slate-500">Page {enrollmentPage} of {Math.max(1, Math.ceil(enrollmentTotal / 10))}</span><div className="flex gap-2"><button disabled={enrollmentPage === 1} onClick={() => setEnrollmentPage((page) => page - 1)} className="rounded-lg border px-3 py-2 disabled:opacity-40">Previous</button><button disabled={enrollmentPage >= Math.ceil(enrollmentTotal / 10)} onClick={() => setEnrollmentPage((page) => page + 1)} className="rounded-lg border px-3 py-2 disabled:opacity-40">Next</button></div></div>
+              </div>
+            </>
+          )}
         </div>
       </section>
 
@@ -497,7 +589,7 @@ export default function AdminPage() {
             <div className="sm:col-span-2"><p className="text-xs text-slate-400">Description</p><p className="mt-1 whitespace-pre-wrap font-medium">{selectedCourse.description || "No description provided"}</p></div>
           </div>
         )}
-        {modal === "enroll" && <form onSubmit={enroll} className="grid gap-4"><select name="studentId" required className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="">Select student</option>{students.map((student) => <option key={student.id} value={student.id}>{student.user.name} — {student.studentId}</option>)}</select><select name="courseId" required className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="">Select course</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.code} — {course.title}</option>)}</select><button className="h-11 rounded-lg bg-blue-600 text-sm font-semibold text-white">Enroll student</button></form>}
+        {modal === "enroll" && <form onSubmit={enroll} className="grid gap-4"><select name="studentId" required className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="">Select student</option>{enrollmentStudents.map((student) => <option key={student.id} value={student.id} disabled={student.status !== "ACTIVE"}>{student.user.name} — {student.studentId}{student.status !== "ACTIVE" ? ` (${student.status.toLowerCase()})` : ""}</option>)}</select><select name="courseId" required className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="">Select course</option>{enrollmentCourses.map((course) => <option key={course.id} value={course.id} disabled={course.status !== "ACTIVE"}>{course.code} — {course.title}{course.status !== "ACTIVE" ? " (inactive)" : ""}</option>)}</select><button className="h-11 rounded-lg bg-blue-600 text-sm font-semibold text-white">Enroll student</button></form>}
       </div></div>}
     </main>
   );
