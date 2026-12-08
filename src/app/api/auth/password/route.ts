@@ -4,17 +4,11 @@ import { z } from "zod";
 import { apiError } from "@/lib/api";
 import { clearAuthCookies, requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { strongPasswordSchema } from "@/lib/password";
 
 const passwordSchema = z.object({
   currentPassword: z.string().min(1).max(72),
-  newPassword: z
-    .string()
-    .min(12)
-    .max(72)
-    .regex(/[a-z]/, "New password must include a lowercase letter")
-    .regex(/[A-Z]/, "New password must include an uppercase letter")
-    .regex(/[0-9]/, "New password must include a number")
-    .regex(/[^A-Za-z0-9]/, "New password must include a symbol"),
+  newPassword: strongPasswordSchema,
 });
 
 export async function POST(request: NextRequest) {

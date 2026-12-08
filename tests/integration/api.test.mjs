@@ -56,7 +56,7 @@ test("authentication, role authorization, and management API smoke tests", async
   const student = new CookieClient();
   const suffix = randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase();
   const studentEmail = `api-smoke-${suffix.toLowerCase()}@example.test`;
-  const studentPassword = `Smoke!${suffix}a`;
+  const studentPassword = `Smoke!2026${suffix}a`;
   let studentProfileId;
   let courseId;
   let enrollmentId;
@@ -124,6 +124,17 @@ test("authentication, role authorization, and management API smoke tests", async
 
     const invalidQuery = await admin.request("/api/students?page=0");
     assert.equal(invalidQuery.status, 400);
+
+    const weakPasswordStudent = await admin.request("/api/students", {
+      method: "POST",
+      json: {
+        name: `API Smoke ${suffix}`,
+        email: studentEmail,
+        password: "Student@123",
+        studentId: `SMOKE-${suffix}`,
+      },
+    });
+    assert.equal(weakPasswordStudent.status, 400);
 
     const studentResponse = await admin.request("/api/students", {
       method: "POST",
