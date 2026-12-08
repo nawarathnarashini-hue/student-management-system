@@ -1,0 +1,3 @@
+CREATE TYPE "CourseType" AS ENUM ('CORE', 'ELECTIVE', 'PRACTICAL', 'ONLINE');
+ALTER TABLE "Course"
+ADD COLUMN "courseType" "CourseType" NOT NULL DEFAULT 'CORE';
