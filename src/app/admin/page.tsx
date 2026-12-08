@@ -1,0 +1,313 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  BarChart3, BookOpen, GraduationCap, LayoutDashboard, LogOut,
+  Menu, Pencil, Plus, Search, Users, Eye, X,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+
+type Student = {
+  id: string;
+  studentId: string;
+  phone?: string;
+  address?: string;
+  status: "ACTIVE" | "INACTIVE" | "GRADUATED";
+  user: { name: string; email: string };
+  enrollments: { id: string; courseId: string; course: { title: string; code: string } }[];
+};
+
+type Course = {
+  id: string;
+  code: string;
+  title: string;
+  description?: string;
+  instructor: string;
+  courseType: "CORE" | "ELECTIVE" | "PRACTICAL" | "ONLINE";
+  credits: number;
+  capacity: number;
+  status: string;
+  _count?: { enrollments: number };
+};
+
+export default function AdminPage() {
+  const router = useRouter();
+  const [tab, setTab] = useState<"dashboard" | "students" | "courses">("dashboard");
+  const [stats, setStats] = useState({ students: 0, courses: 0, enrollments: 0, activeStudents: 0 });
+  const [students, setStudents] = useState<Student[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("ALL");
+  const [modal, setModal] = useState<"student" | "course" | "enroll" | "edit-student" | "view-student" | "edit-course" | "view-course" | null>(null);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
+  const [studentPage, setStudentPage] = useState(1);
+  const [studentTotal, setStudentTotal] = useState(0);
+  const [coursePage, setCoursePage] = useState(1);
+  const [courseTotal, setCourseTotal] = useState(0);
+  const [courseSearch, setCourseSearch] = useState("");
+  const [courseStatus, setCourseStatus] = useState("ALL");
+  const [courseType, setCourseType] = useState("ALL");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [message, setMessage] = useState("");
+
+  async function readJson(response: Response) {
+    const text = await response.text();
+    if (!text) {
+      return {} as { error?: string };
+    }
+    try {
+      return JSON.parse(text) as { error?: string };
+    } catch {
+      return {
+        error: "The server returned an unexpected response. Please try again.",
+      };
+    }
+  }
+
+  async function load() {
+    const [statsRes, studentsRes, coursesRes] = await Promise.all([
+      fetch("/api/stats"),
+      fetch(`/api/students?search=${encodeURIComponent(search)}&status=${status}&page=${studentPage}&pageSize=10`),
+      fetch(`/api/courses?search=${encodeURIComponent(courseSearch)}&status=${courseStatus}&courseType=${courseType}&page=${coursePage}&pageSize=9`),
+    ]);
+    if ([statsRes.status, studentsRes.status, coursesRes.status].includes(401)) {
+      router.replace("/");
+      return;
+    }
+    if (statsRes.ok) setStats(await statsRes.json());
+    if (studentsRes.ok) {
+      const data = await studentsRes.json();
+      setStudents(data.items);
+      setStudentTotal(data.total);
+    }
+    if (coursesRes.ok) {
+      const data = await coursesRes.json();
+      setCourses(data.items);
+      setCourseTotal(data.total);
+    }
+  }
+
+  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    const timer = setTimeout(load, 250);
+    return () => clearTimeout(timer);
+  }, [search, status, studentPage, courseSearch, courseStatus, courseType, coursePage]);
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.replace("/");
+  }
+
+  async function deleteStudent(id: string) {
+    if (!confirm("Delete this student? This action cannot be undone.")) return;
+    await fetch(`/api/students/${id}`, { method: "DELETE" });
+    setMessage("Student deleted");
+    load();
+  }
+
+  async function deleteCourse(id: string) {
+    if (!confirm("Delete this course?")) return;
+    await fetch(`/api/courses/${id}`, { method: "DELETE" });
+    setMessage("Course deleted");
+    load();
+  }
+
+  async function createStudent(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const res = await fetch("/api/students", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: form.get("name"), email: form.get("email"), password: form.get("password"),
+        studentId: form.get("studentId"), phone: form.get("phone"), status: form.get("status"),
+      }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) { setMessage(data.error ?? "Unable to complete the student request."); return; }
+    setModal(null);
+    setMessage("Student created");
+    load();
+  }
+
+  async function createCourse(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const res = await fetch("/api/courses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: form.get("code"), title: form.get("title"), instructor: form.get("instructor"),
+        courseType: form.get("courseType"), credits: form.get("credits"), capacity: form.get("capacity"), description: form.get("description"),
+        status: "ACTIVE",
+      }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) { setMessage(data.error ?? "Unable to complete the course request."); return; }
+    setModal(null);
+    setMessage("Course created");
+    load();
+  }
+
+  async function updateStudent(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedStudent) return;
+    const form = new FormData(event.currentTarget);
+    const res = await fetch(`/api/students/${selectedStudent.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: form.get("name"),
+        email: form.get("email"),
+        studentId: form.get("studentId"),
+        phone: form.get("phone"),
+        status: form.get("status"),
+      }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) { setMessage(data.error ?? "Unable to update student."); return; }
+    setModal(null);
+    setSelectedStudent(null);
+    setMessage("Student updated");
+    load();
+  }
+
+  async function updateCourse(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedCourse) return;
+    const form = new FormData(event.currentTarget);
+    const res = await fetch(`/api/courses/${selectedCourse.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        code: form.get("code"),
+        title: form.get("title"),
+        instructor: form.get("instructor"),
+        courseType: form.get("courseType"),
+        credits: form.get("credits"),
+        capacity: form.get("capacity"),
+        description: form.get("description"),
+        status: form.get("status"),
+      }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) { setMessage(data.error ?? "Unable to update course."); return; }
+    setModal(null);
+    setSelectedCourse(null);
+    setMessage("Course updated");
+    load();
+  }
+
+  async function enroll(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const studentId = String(form.get("studentId") ?? "");
+    const courseId = String(form.get("courseId") ?? "");
+    const selectedStudent = students.find((student) => student.id === studentId);
+    if (selectedStudent?.enrollments.some((item) => item.courseId === courseId)) {
+      setMessage("This student is already enrolled in the selected course.");
+      return;
+    }
+    const res = await fetch("/api/enrollments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ studentId, courseId }),
+    });
+    const data = await readJson(res);
+    if (!res.ok) { setMessage(data.error ?? "Unable to complete the enrollment request."); return; }
+    setModal(null);
+    setMessage("Enrollment completed");
+    load();
+  }
+
+  const nav = [
+    { id: "dashboard" as const, label: "Overview", icon: LayoutDashboard },
+    { id: "students" as const, label: "Students", icon: Users },
+    { id: "courses" as const, label: "Courses", icon: BookOpen },
+  ];
+  const statCards: Array<{ label: string; value: number; icon: LucideIcon; color: string }> = [
+    { label: "Total students", value: stats.students, icon: Users, color: "blue" },
+    { label: "Active students", value: stats.activeStudents, icon: GraduationCap, color: "emerald" },
+    { label: "Total courses", value: stats.courses, icon: BookOpen, color: "violet" },
+    { label: "Enrollments", value: stats.enrollments, icon: BarChart3, color: "orange" },
+  ];
+
+  return (
+    <main className="min-h-screen bg-[#f4f7fb] text-slate-900">
+      {menuOpen && <button aria-label="Close menu" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 bg-slate-950/30 lg:hidden" />}
+      <aside className={`fixed inset-y-0 left-0 z-40 flex w-[248px] flex-col bg-[#071a3d] px-4 py-6 text-white transition-transform lg:translate-x-0 ${menuOpen ? "translate-x-0" : "-translate-x-full"}`}>
+        <div className="mb-9 flex items-center gap-3 px-3">
+          <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-500"><GraduationCap size={22} /></div>
+          <div><p className="font-bold">EduCore</p><p className="text-[11px] text-blue-200">Administration</p></div>
+        </div>
+        <nav className="space-y-1">
+          {nav.map((item) => (
+            <button key={item.id} onClick={() => { setTab(item.id); setMenuOpen(false); }} className={`flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm transition ${tab === item.id ? "bg-blue-500 text-white" : "text-blue-100/70 hover:bg-white/5 hover:text-white"}`}>
+              <item.icon size={18} />{item.label}
+            </button>
+          ))}
+        </nav>
+        <button onClick={logout} className="mt-auto flex h-11 items-center gap-3 rounded-lg px-3 text-sm text-blue-100/70 hover:bg-white/5 hover:text-white"><LogOut size={18} />Sign out</button>
+      </aside>
+
+      <section className="lg:ml-[248px]">
+        <header className="flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-5 lg:px-8">
+          <button onClick={() => setMenuOpen(true)} className="grid h-10 w-10 place-items-center rounded-lg border lg:hidden"><Menu size={20} /></button>
+          <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Admin workspace</p><p className="font-semibold">{tab === "dashboard" ? "Overview" : tab === "students" ? "Student directory" : "Course catalog"}</p></div>
+          <div className="grid h-9 w-9 place-items-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">A</div>
+        </header>
+
+        <div className="p-5 lg:p-8">
+          {message && <div className="mb-5 flex items-center justify-between rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700"><span>{message}</span><button onClick={() => setMessage("")}><X size={16} /></button></div>}
+
+          {tab === "dashboard" && (
+            <>
+              <div className="mb-6 flex items-end justify-between"><div><h1 className="text-2xl font-bold">Good day, Administrator</h1><p className="mt-1 text-sm text-slate-500">Here is what is happening across your institution.</p></div></div>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {statCards.map(({ label, value, icon: Icon, color }) => (
+                  <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5">
+                    <div className={`mb-5 grid h-10 w-10 place-items-center rounded-xl bg-${color}-50 text-${color}-600`}><Icon size={20} /></div>
+                    <p className="text-sm text-slate-500">{label}</p><p className="mt-1 text-3xl font-bold">{value}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-6 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <div className="mb-5 flex items-center justify-between"><h2 className="font-bold">Recent students</h2><button onClick={() => setTab("students")} className="text-sm font-semibold text-blue-600">View all</button></div>
+                  {students.slice(0, 5).map((student) => <div key={student.id} className="flex items-center border-t border-slate-100 py-3 first:border-0"><div className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-sm font-bold">{student.user.name[0]}</div><div className="ml-3"><p className="text-sm font-semibold">{student.user.name}</p><p className="text-xs text-slate-400">{student.studentId}</p></div><span className="ml-auto text-xs text-slate-500">{student.status}</span></div>)}
+                  {!students.length && <p className="py-8 text-center text-sm text-slate-400">No students yet</p>}
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-bold">Quick actions</h2><div className="mt-5 grid gap-3"><button onClick={() => setModal("student")} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><Plus size={18} className="text-blue-600" />Add new student</button><button onClick={() => setModal("course")} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><Plus size={18} className="text-blue-600" />Create course</button><button onClick={() => setModal("enroll")} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><GraduationCap size={18} className="text-blue-600" />Enroll student</button></div></div>
+              </div>
+            </>
+          )}
+
+          {tab === "students" && (
+            <><div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-2xl font-bold">Students</h1><p className="mt-1 text-sm text-slate-500">{studentTotal} records found</p></div><button onClick={() => setModal("student")} className="flex h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white"><Plus size={17} />Add student</button></div>
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} /><input value={search} onChange={(e) => { setStudentPage(1); setSearch(e.target.value); }} placeholder="Search name, email or ID" className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-blue-500" /></div><select value={status} onChange={(e) => { setStudentPage(1); setStatus(e.target.value); }} className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm"><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option><option value="GRADUATED">Graduated</option></select></div>
+              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white"><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-4">Student</th><th className="px-5 py-4">ID</th><th className="px-5 py-4">Status</th><th className="px-5 py-4">Courses</th><th className="px-5 py-4 text-right">Actions</th></tr></thead><tbody>{students.map((student) => <tr key={student.id} className="border-b border-slate-100 last:border-0"><td className="px-5 py-4"><p className="font-semibold">{student.user.name}</p><p className="mt-0.5 text-xs text-slate-400">{student.user.email}</p></td><td className="px-5 py-4 text-slate-600">{student.studentId}</td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${student.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{student.status}</span></td><td className="px-5 py-4 text-slate-600">{student.enrollments.length}</td><td className="px-5 py-4"><div className="flex justify-end gap-2"><button title="View" onClick={() => { setSelectedStudent(student); setModal("view-student"); }} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:text-blue-600"><Eye size={15} /></button><button title="Edit" onClick={() => { setSelectedStudent(student); setModal("edit-student"); }} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:text-blue-600"><Pencil size={15} /></button><button title="Delete" onClick={() => deleteStudent(student.id)} className="grid h-8 w-8 place-items-center rounded-lg border border-red-100 text-red-500 hover:bg-red-50"><X size={15} /></button></div></td></tr>)}</tbody></table></div>{!students.length && <p className="py-12 text-center text-sm text-slate-400">No students match your filters</p>}<div className="flex items-center justify-between border-t border-slate-100 px-5 py-4 text-sm"><span className="text-slate-500">Page {studentPage} of {Math.max(1, Math.ceil(studentTotal / 10))}</span><div className="flex gap-2"><button disabled={studentPage === 1} onClick={() => setStudentPage((page) => page - 1)} className="rounded-lg border px-3 py-2 disabled:opacity-40">Previous</button><button disabled={studentPage >= Math.ceil(studentTotal / 10)} onClick={() => setStudentPage((page) => page + 1)} className="rounded-lg border px-3 py-2 disabled:opacity-40">Next</button></div></div></div>
+            </>
+          )}
+
+          {tab === "courses" && (
+            <><div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-2xl font-bold">Courses</h1><p className="mt-1 text-sm text-slate-500">{courseTotal} courses</p></div><div className="flex gap-2"><button onClick={() => setModal("enroll")} className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold"><GraduationCap size={17} />Enroll</button><button onClick={() => setModal("course")} className="flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white"><Plus size={17} />Add course</button></div></div>
+              <div className="mb-4 grid gap-3 md:grid-cols-[1fr_180px_180px]"><div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} /><input value={courseSearch} onChange={(e) => { setCoursePage(1); setCourseSearch(e.target.value); }} placeholder="Search code, title or instructor" className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-blue-500" /></div><select value={courseStatus} onChange={(e) => { setCoursePage(1); setCourseStatus(e.target.value); }} className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm"><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select><select value={courseType} onChange={(e) => { setCoursePage(1); setCourseType(e.target.value); }} className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm"><option value="ALL">All types</option><option value="CORE">Core</option><option value="ELECTIVE">Elective</option><option value="PRACTICAL">Practical</option><option value="ONLINE">Online</option></select></div>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{courses.map((course) => <article key={course.id} className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-start justify-between"><div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-600"><BookOpen size={19} /></div><div className="flex gap-1"><button title="View" onClick={() => { setSelectedCourse(course); setModal("view-course"); }} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:text-blue-600"><Eye size={15} /></button><button title="Edit" onClick={() => { setSelectedCourse(course); setModal("edit-course"); }} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:text-blue-600"><Pencil size={15} /></button><button title="Delete" onClick={() => deleteCourse(course.id)} className="grid h-8 w-8 place-items-center rounded-lg border border-red-100 text-red-500 hover:bg-red-50"><X size={15} /></button></div></div><div className="mt-5 flex items-center justify-between"><p className="text-xs font-bold text-blue-600">{course.code}</p><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{course.courseType ?? "CORE"}</span></div><h2 className="mt-1 font-bold">{course.title}</h2><p className="mt-2 text-sm text-slate-500">{course.instructor} · {course.credits} credits</p><div className="mt-5 border-t border-slate-100 pt-4 text-sm text-slate-500"><span className="font-semibold text-slate-800">{course._count?.enrollments ?? 0}</span> / {course.capacity} enrolled</div></article>)}</div>{!courses.length && <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-400">No courses match your filters</div>}<div className="mt-5 flex items-center justify-between text-sm"><span className="text-slate-500">Page {coursePage} of {Math.max(1, Math.ceil(courseTotal / 9))}</span><div className="flex gap-2"><button disabled={coursePage === 1} onClick={() => setCoursePage((page) => page - 1)} className="rounded-lg border bg-white px-3 py-2 disabled:opacity-40">Previous</button><button disabled={coursePage >= Math.ceil(courseTotal / 9)} onClick={() => setCoursePage((page) => page + 1)} className="rounded-lg border bg-white px-3 py-2 disabled:opacity-40">Next</button></div></div></>
+          )}
+        </div>
+      </section>
+
+      {modal && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4"><div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="mb-5 flex items-center justify-between"><h2 className="text-xl font-bold">{modal === "student" ? "Add student" : modal === "course" ? "Create course" : modal === "edit-student" ? "Edit student" : modal === "view-student" ? "Student details" : modal === "edit-course" ? "Edit course" : modal === "view-course" ? "Course details" : "Enroll student"}</h2><button onClick={() => setModal(null)}><X size={20} /></button></div>
+        {modal === "student" && <form onSubmit={createStudent} className="grid gap-4 sm:grid-cols-2"><input name="name" required placeholder="Full name" className="h-11 rounded-lg border border-slate-200 px-3 text-sm sm:col-span-2" /><input name="email" required type="email" placeholder="Email address" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="studentId" required placeholder="Student ID" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="password" type="password" minLength={6} placeholder="Password (default: Student@123)" className="h-11 rounded-lg border border-slate-200 px-3 text-sm sm:col-span-2" /><input name="phone" placeholder="Phone number" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><select name="status" className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select><button className="h-11 rounded-lg bg-blue-600 text-sm font-semibold text-white sm:col-span-2">Create student</button></form>}
+        {modal === "course" && <form onSubmit={createCourse} className="grid gap-4 sm:grid-cols-2"><input name="code" required placeholder="Course code" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="title" required placeholder="Course title" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="instructor" required placeholder="Instructor" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><select name="courseType" required defaultValue="CORE" className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="CORE">Core</option><option value="ELECTIVE">Elective</option><option value="PRACTICAL">Practical</option><option value="ONLINE">Online</option></select><input name="credits" required type="number" min="1" max="12" defaultValue="3" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="capacity" required type="number" min="1" max="500" defaultValue="30" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><textarea name="description" placeholder="Description" className="min-h-24 rounded-lg border border-slate-200 p-3 text-sm sm:col-span-2" /><button className="h-11 rounded-lg bg-blue-600 text-sm font-semibold text-white sm:col-span-2">Create course</button></form>}
+        {modal === "edit-student" && selectedStudent && <form onSubmit={updateStudent} className="grid gap-4 sm:grid-cols-2"><input name="name" required defaultValue={selectedStudent.user.name} placeholder="Full name" className="h-11 rounded-lg border border-slate-200 px-3 text-sm sm:col-span-2" /><input name="email" required type="email" defaultValue={selectedStudent.user.email} placeholder="Email address" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="studentId" required defaultValue={selectedStudent.studentId} placeholder="Student ID" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="phone" defaultValue={selectedStudent.phone ?? ""} placeholder="Phone number" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><select name="status" defaultValue={selectedStudent.status} className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option><option value="GRADUATED">Graduated</option></select><button className="h-11 rounded-lg bg-blue-600 text-sm font-semibold text-white sm:col-span-2">Save changes</button></form>}
+        {modal === "view-student" && selectedStudent && <div className="grid gap-4 text-sm sm:grid-cols-2"><div><p className="text-xs text-slate-400">Full name</p><p className="mt-1 font-semibold">{selectedStudent.user.name}</p></div><div><p className="text-xs text-slate-400">Student ID</p><p className="mt-1 font-semibold">{selectedStudent.studentId}</p></div><div><p className="text-xs text-slate-400">Email</p><p className="mt-1 font-semibold break-all">{selectedStudent.user.email}</p></div><div><p className="text-xs text-slate-400">Phone</p><p className="mt-1 font-semibold">{selectedStudent.phone || "Not provided"}</p></div><div><p className="text-xs text-slate-400">Status</p><p className="mt-1 font-semibold">{selectedStudent.status}</p></div><div><p className="text-xs text-slate-400">Enrolled courses</p><p className="mt-1 font-semibold">{selectedStudent.enrollments.length}</p></div></div>}
+        {modal === "edit-course" && selectedCourse && <form onSubmit={updateCourse} className="grid gap-4 sm:grid-cols-2"><input name="code" required defaultValue={selectedCourse.code} placeholder="Course code" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="title" required defaultValue={selectedCourse.title} placeholder="Course title" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="instructor" required defaultValue={selectedCourse.instructor} placeholder="Instructor" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><select name="courseType" defaultValue={selectedCourse.courseType ?? "CORE"} className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="CORE">Core</option><option value="ELECTIVE">Elective</option><option value="PRACTICAL">Practical</option><option value="ONLINE">Online</option></select><input name="credits" required type="number" min="1" max="12" defaultValue={selectedCourse.credits} className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="capacity" required type="number" min="1" max="500" defaultValue={selectedCourse.capacity} className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><select name="status" defaultValue={selectedCourse.status} className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select><textarea name="description" defaultValue={selectedCourse.description ?? ""} placeholder="Description" className="min-h-24 rounded-lg border border-slate-200 p-3 text-sm sm:col-span-2" /><button className="h-11 rounded-lg bg-blue-600 text-sm font-semibold text-white sm:col-span-2">Save changes</button></form>}
+        {modal === "view-course" && selectedCourse && <div className="grid gap-4 text-sm sm:grid-cols-2"><div><p className="text-xs text-slate-400">Course code</p><p className="mt-1 font-semibold">{selectedCourse.code}</p></div><div><p className="text-xs text-slate-400">Course type</p><p className="mt-1 font-semibold">{selectedCourse.courseType ?? "CORE"}</p></div><div className="sm:col-span-2"><p className="text-xs text-slate-400">Title</p><p className="mt-1 font-semibold">{selectedCourse.title}</p></div><div><p className="text-xs text-slate-400">Instructor</p><p className="mt-1 font-semibold">{selectedCourse.instructor}</p></div><div><p className="text-xs text-slate-400">Credits</p><p className="mt-1 font-semibold">{selectedCourse.credits}</p></div><div><p className="text-xs text-slate-400">Status</p><p className="mt-1 font-semibold">{selectedCourse.status}</p></div><div><p className="text-xs text-slate-400">Capacity</p><p className="mt-1 font-semibold">{selectedCourse._count?.enrollments ?? 0} / {selectedCourse.capacity}</p></div></div>}
+        {modal === "enroll" && <form onSubmit={enroll} className="grid gap-4"><select name="studentId" required className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="">Select student</option>{students.map((student) => <option key={student.id} value={student.id}>{student.user.name} — {student.studentId}</option>)}</select><select name="courseId" required className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="">Select course</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.code} — {course.title}</option>)}</select><button className="h-11 rounded-lg bg-blue-600 text-sm font-semibold text-white">Enroll student</button></form>}
+      </div></div>}
+    </main>
+  );
+}
