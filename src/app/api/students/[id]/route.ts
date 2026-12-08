@@ -67,7 +67,15 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   if (!(await requireRole(request, ["ADMIN"]))) return apiError("Forbidden", 403);
   const { id } = await context.params;
   try {
-    await prisma.student.delete({ where: { id } });
+    const student = await prisma.student.findUnique({
+      where: { id },
+      select: { userId: true },
+    });
+    if (!student) return apiError("Student not found", 404);
+    await prisma.$transaction(async (transaction) => {
+      await transaction.student.delete({ where: { id } });
+      await transaction.user.delete({ where: { id: student.userId } });
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("Failed to delete student", error);

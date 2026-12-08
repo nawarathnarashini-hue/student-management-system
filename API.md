@@ -15,13 +15,24 @@ Request:
 Response `200`: `{ "user": { "id", "name", "email", "role" } }`
 
 ### POST /api/auth/refresh
-Refresh access and refresh cookies. Requires a valid `refresh_token` cookie.
+Rotate access and refresh cookies. The refresh token is single-use, stored only as a SHA-256 hash in the database, and revoked after rotation.
 
 ### POST /api/auth/logout
-Clear authentication cookies.
+Revoke the current refresh token and clear authentication cookies.
 
 ### GET /api/auth/me
 Return the current authenticated user.
+
+### POST /api/auth/password
+Admin-only password change. Requires the current password and a new password of at least 12 characters containing uppercase, lowercase, number and symbol. Revokes all refresh sessions and clears the current cookies.
+
+Request:
+```json
+{
+  "currentPassword": "CurrentPassword1!",
+  "newPassword": "A-different-strong-password1!"
+}
+```
 
 ## Students
 

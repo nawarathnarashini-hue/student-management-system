@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BarChart3, BookOpen, CalendarDays, ClipboardList, GraduationCap, LayoutDashboard, LogOut,
-  Menu, Pencil, Plus, Search, Users, Eye, X,
+  Menu, Pencil, Plus, Search, Settings, Users, Eye, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -383,6 +383,9 @@ export default function AdminPage() {
               <item.icon size={18} />{item.label}
             </button>
           ))}
+          <a href="/admin/settings" onClick={() => setMenuOpen(false)} className="flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm text-blue-100/70 transition hover:bg-white/5 hover:text-white">
+            <Settings size={18} />Settings
+          </a>
         </nav>
         <button onClick={logout} className="mt-auto flex h-11 items-center gap-3 rounded-lg px-3 text-sm text-blue-100/70 hover:bg-white/5 hover:text-white"><LogOut size={18} />Sign out</button>
       </aside>

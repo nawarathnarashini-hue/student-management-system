@@ -3,7 +3,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { apiError } from "@/lib/api";
-import { setAuthCookies, signAccessToken, signRefreshToken } from "@/lib/auth";
+import {
+  REFRESH_TOKEN_TTL_MS,
+  hashRefreshToken,
+  setAuthCookies,
+  signAccessToken,
+  signRefreshToken,
+} from "@/lib/auth";
 
 const schema = z.object({
   email: z.email(),
@@ -31,6 +37,17 @@ export async function POST(request: NextRequest) {
     signAccessToken(payload),
     signRefreshToken(payload),
   ]);
+  const now = new Date();
+  await prisma.refreshToken.deleteMany({
+    where: { userId: user.id, expiresAt: { lte: now } },
+  });
+  await prisma.refreshToken.create({
+    data: {
+      userId: user.id,
+      tokenHash: hashRefreshToken(refreshToken),
+      expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_MS),
+    },
+  });
   const response = NextResponse.json({
     user: { id: user.id, name: user.name, email: user.email, role: user.role },
   });
