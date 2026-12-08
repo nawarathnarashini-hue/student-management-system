@@ -52,7 +52,7 @@ Create student body:
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| GET | `/api/courses?search=&status=&page=&pageSize=` | Admin | Search and paginate courses |
+| GET | `/api/courses?search=&status=&courseType=&page=&pageSize=` | Admin | Search, filter and paginate courses |
 | POST | `/api/courses` | Admin | Create a course |
 | GET | `/api/courses/:id` | Admin | Get a course |
 | PATCH | `/api/courses/:id` | Admin | Update a course |
@@ -65,11 +65,16 @@ Create course body:
   "title": "Introduction to Computing",
   "description": "Programming foundations",
   "instructor": "Dr. N. Fernando",
+  "courseType": "CORE",
   "credits": 3,
   "capacity": 30,
-  "status": "ACTIVE"
+  "status": "ACTIVE",
+  "startDate": "2026-09-01",
+  "endDate": "2026-12-15"
 }
 ```
+
+`startDate` and `endDate` are optional ISO dates (`YYYY-MM-DD`). If supplied, the end date cannot be earlier than the start date. Send `null` to clear either date when updating a course.
 
 ## Enrollments
 

@@ -64,6 +64,8 @@ model Course {
   credits     Int          @default(3)
   capacity    Int          @default(30)
   status      String       @default("ACTIVE")
+  startDate   DateTime?    @db.Date
+  endDate     DateTime?    @db.Date
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   enrollments Enrollment[]
