@@ -6,11 +6,13 @@
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
+    "vercel-build": "npm run prisma:migrate && npm run prisma:generate && npm run seed && next build",
     "start": "next start",
     "lint": "eslint",
     "test:integration": "node --test tests/integration/api.test.mjs",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate deploy",
+    "admin:bootstrap": "node scripts/bootstrap-admin.mjs",
     "seed": "node prisma/seed.mjs"
   },
   "dependencies": {

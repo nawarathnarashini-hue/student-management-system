@@ -3,8 +3,11 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 
 const baseUrl = process.env.TEST_BASE_URL ?? "http://127.0.0.1:3000";
-const adminEmail = process.env.TEST_ADMIN_EMAIL ?? "admin@educore.edu";
-const adminPassword = process.env.TEST_ADMIN_PASSWORD ?? "Admin@123";
+const adminEmail = process.env.TEST_ADMIN_EMAIL ?? process.env.ADMIN_EMAIL;
+const adminPassword = process.env.TEST_ADMIN_PASSWORD ?? process.env.ADMIN_PASSWORD;
+if (!adminEmail || !adminPassword) {
+  throw new Error("Set TEST_ADMIN_EMAIL/TEST_ADMIN_PASSWORD or ADMIN_EMAIL/ADMIN_PASSWORD before running integration tests.");
+}
 
 class CookieClient {
   cookies = new Map();

@@ -9,7 +9,7 @@ Authenticate a user.
 
 Request:
 ```json
-{ "email": "admin@educore.edu", "password": "Admin@123" }
+{ "email": "your-configured-admin@example.edu", "password": "YOUR_ADMIN_PASSWORD" }
 ```
 
 Response `200`: `{ "user": { "id", "name", "email", "role" } }`

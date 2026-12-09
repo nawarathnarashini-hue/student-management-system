@@ -16,12 +16,9 @@ A professional full-stack student management application built with Next.js, Pos
 - Role-aware academic calendar with course events stored in PostgreSQL
 - Docker Compose setup, migrations and seed data
 
-## Test credentials
+## Admin login
 
-| Role | Email | Password |
-|---|---|---|
-| Admin | `admin@educore.edu` | `Admin@123` |
-| Student | `student@educore.edu` | `Student@123` |
+The seed creates the initial admin using `ADMIN_EMAIL` and `ADMIN_PASSWORD` from the environment. There are no shared default login credentials. Use a unique strong password and never commit real environment values.
 
 ## Local setup
 
@@ -65,12 +62,39 @@ docker compose down
 
 The database port is bound to `127.0.0.1` for local development. No credentials are embedded in the image or Compose configuration.
 
+## Vercel deployment
+
+Set these variables in the Vercel project's Production environment before deploying:
+
+- `DATABASE_URL`: connection string for the production PostgreSQL database
+- `DIRECT_DATABASE_URL`: optional direct (non-pooled) database connection for running migrations; if unset, migrations use `DATABASE_URL`
+- `JWT_SECRET`: unique random value of at least 32 bytes
+- `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the initial administrator login; use a unique password meeting the 12-character, mixed-case, number and symbol policy
+- `SEED_STUDENT_PASSWORD`: a separate strong password for the sample student account
+
+Vercel uses the `vercel-build` script to apply Prisma migrations, generate the client, seed initial accounts/sample data and build the app. Keep the framework preset on Next.js and use the default build command, or explicitly set it to `npm run vercel-build`.
+
+If an admin already exists but its password needs resetting, pull the Production environment into an ignored local file, then run the one-time bootstrap command:
+
+```powershell
+vercel env pull .env.production.local --environment production
+$env:DOTENV_CONFIG_PATH = ".env.production.local"
+npm.cmd run admin:bootstrap
+Remove-Item Env:DOTENV_CONFIG_PATH
+```
+
+The bootstrap command updates only the account matching `ADMIN_EMAIL`. Keep the pulled environment file private and delete it when finished.
+
 ## Environment variables
 
 | Variable | Purpose |
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string |
+| `DIRECT_DATABASE_URL` | Optional direct PostgreSQL connection for migrations; defaults to `DATABASE_URL` |
 | `JWT_SECRET` | At least 32 random bytes, used to sign JWT access and refresh tokens |
+| `ADMIN_EMAIL` | Email for the initial administrator account |
+| `ADMIN_PASSWORD` | Unique strong password for the initial administrator |
+| `SEED_STUDENT_PASSWORD` | Unique strong password for the seeded sample student |
 | `POSTGRES_DB` | Docker PostgreSQL database name |
 | `POSTGRES_USER` | Docker PostgreSQL user |
 | `POSTGRES_PASSWORD` | Unique Docker PostgreSQL password |
@@ -89,7 +113,7 @@ Seed script: `prisma/seed.mjs`
 
 ## Integration checks
 
-Start the application and database, then run:
+Start the application and database, set `TEST_ADMIN_EMAIL` and `TEST_ADMIN_PASSWORD` to an existing admin account, then run:
 ```bash
 npm run test:integration
 ```
