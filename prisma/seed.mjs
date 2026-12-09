@@ -17,7 +17,7 @@ async function seed() {
   try {
     const adminHash = await bcrypt.hash(adminPassword, 12);
     const studentHash = await bcrypt.hash(studentPassword, 12);
-    const admin = await pool.query(
+    await pool.query(
       `INSERT INTO "User" ("id","name","email","password","role","updatedAt")
        VALUES ('seed-admin','System Administrator',$1,$2,'ADMIN',NOW())
        ON CONFLICT ("email") DO UPDATE SET
