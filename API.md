@@ -15,13 +15,24 @@ Request:
 Response `200`: `{ "user": { "id", "name", "email", "role" } }`
 
 ### POST /api/auth/refresh
-Refresh access and refresh cookies. Requires a valid `refresh_token` cookie.
+Rotate access and refresh cookies. The refresh token is single-use, stored only as a SHA-256 hash in the database, and revoked after rotation.
 
 ### POST /api/auth/logout
-Clear authentication cookies.
+Revoke the current refresh token and clear authentication cookies.
 
 ### GET /api/auth/me
 Return the current authenticated user.
+
+### POST /api/auth/password
+Admin-only password change. Requires the current password and a new password of at least 12 characters containing uppercase, lowercase, number and symbol. Revokes all refresh sessions and clears the current cookies.
+
+Request:
+```json
+{
+  "currentPassword": "CurrentPassword1!",
+  "newPassword": "A-different-strong-password1!"
+}
+```
 
 ## Students
 
@@ -52,7 +63,7 @@ Create student body:
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| GET | `/api/courses?search=&status=&page=&pageSize=` | Admin | Search and paginate courses |
+| GET | `/api/courses?search=&status=&courseType=&page=&pageSize=` | Admin | Search, filter and paginate courses |
 | POST | `/api/courses` | Admin | Create a course |
 | GET | `/api/courses/:id` | Admin | Get a course |
 | PATCH | `/api/courses/:id` | Admin | Update a course |
@@ -65,18 +76,37 @@ Create course body:
   "title": "Introduction to Computing",
   "description": "Programming foundations",
   "instructor": "Dr. N. Fernando",
+  "courseType": "CORE",
   "credits": 3,
   "capacity": 30,
-  "status": "ACTIVE"
+  "status": "ACTIVE",
+  "startDate": "2026-09-01",
+  "endDate": "2026-12-15"
 }
 ```
+
+`startDate` and `endDate` are optional ISO dates (`YYYY-MM-DD`). If supplied, the end date cannot be earlier than the start date. Send `null` to clear either date when updating a course.
 
 ## Enrollments
 
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| POST | `/api/enrollments` | Admin | Enroll a student in a course |
+| GET | `/api/enrollments?search=&studentId=&courseId=&page=&pageSize=` | Admin | Search, filter and paginate enrollments |
+| POST | `/api/enrollments` | Admin | Enroll an active student in an active course |
 | DELETE | `/api/enrollments/:id` | Admin | Remove an enrollment |
+
+Enrollment creation rejects duplicate registrations, inactive students or courses, and courses at capacity. The list response includes each enrollment's student and course details.
+
+## Academic Calendar
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/calendar-events?from=&to=` | Admin, Student | List events overlapping an ISO datetime range |
+| POST | `/api/calendar-events` | Admin | Create an academic event |
+| PATCH | `/api/calendar-events/:id` | Admin | Update an academic event |
+| DELETE | `/api/calendar-events/:id` | Admin | Delete an academic event |
+
+Events support `CLASS`, `EXAM`, `ASSIGNMENT`, `MEETING`, `HOLIDAY`, and `OTHER` categories. Start/end values must be ISO datetimes with a timezone offset, and end must be after start. The calendar UI displays times in `Asia/Colombo`. Student responses include events for their enrolled courses and general holiday/other academic events; administrator-only events are not exposed to students.
 
 ## Dashboard
 

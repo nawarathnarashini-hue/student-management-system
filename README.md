@@ -11,6 +11,7 @@ A professional full-stack student management application built with Next.js, Pos
 - Course classification with Core, Elective, Practical and Online types
 - Student/course enrollment management
 - Student profile management and personal course view
+- Role-aware academic calendar with course events stored in PostgreSQL
 - Docker Compose setup, migrations and seed data
 
 ## Test credentials

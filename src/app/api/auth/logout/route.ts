@@ -1,8 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { clearAuthCookies, hashRefreshToken } from "@/lib/auth";
 
-export async function POST() {
-  const response = NextResponse.json({ success: true });
-  response.cookies.delete("access_token");
-  response.cookies.delete("refresh_token");
-  return response;
+export async function POST(request: NextRequest) {
+  const token = request.cookies.get("refresh_token")?.value;
+  if (token) {
+    await prisma.refreshToken.updateMany({
+      where: { tokenHash: hashRefreshToken(token), revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+  return clearAuthCookies(NextResponse.json({ success: true }));
 }

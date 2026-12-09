@@ -30,43 +30,56 @@ enum CourseType {
   ONLINE
 }
 
+enum CalendarEventCategory {
+  CLASS
+  EXAM
+  ASSIGNMENT
+  MEETING
+  HOLIDAY
+  OTHER
+}
+
 model User {
-  id        String   @id @default(cuid())
-  name      String
-  email     String   @unique
-  password  String
-  role      Role     @default(STUDENT)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  student   Student?
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  password      String
+  role          Role           @default(STUDENT)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  student       Student?
+  refreshTokens RefreshToken[]
 }
 
 model Student {
-  id        String        @id @default(cuid())
-  userId    String        @unique
-  studentId String        @unique
-  phone     String?
-  address   String?
-  status    StudentStatus @default(ACTIVE)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String        @id @default(cuid())
+  userId      String        @unique
+  studentId   String        @unique
+  phone       String?
+  address     String?
+  status      StudentStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   enrollments Enrollment[]
 }
 
 model Course {
-  id          String       @id @default(cuid())
-  code        String       @unique
+  id          String          @id @default(cuid())
+  code        String          @unique
   title       String
   description String?
   instructor  String
-  courseType  CourseType   @default(CORE)
-  credits     Int          @default(3)
-  capacity    Int          @default(30)
-  status      String       @default("ACTIVE")
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  courseType  CourseType      @default(CORE)
+  credits     Int             @default(3)
+  capacity    Int             @default(30)
+  status      String          @default("ACTIVE")
+  startDate   DateTime?       @db.Date
+  endDate     DateTime?       @db.Date
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
   enrollments Enrollment[]
+  events      CalendarEvent[]
 }
 
 model Enrollment {
@@ -79,4 +92,33 @@ model Enrollment {
   course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@unique([studentId, courseId])
+}
+
+model CalendarEvent {
+  id          String                @id @default(cuid())
+  title       String
+  description String?
+  category    CalendarEventCategory @default(OTHER)
+  location    String?
+  startAt     DateTime              @db.Timestamptz(3)
+  endAt       DateTime              @db.Timestamptz(3)
+  courseId    String?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  course      Course?               @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([startAt])
+  @@index([courseId, startAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }
