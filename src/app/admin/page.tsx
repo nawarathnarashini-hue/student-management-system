@@ -109,6 +109,8 @@ export default function AdminPage() {
   const [enrollmentPage, setEnrollmentPage] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const [studentFormError, setStudentFormError] = useState("");
+  const [creatingStudent, setCreatingStudent] = useState(false);
 
   async function readJson(response: Response) {
     const text = await response.text();
@@ -202,6 +204,12 @@ export default function AdminPage() {
     router.replace("/");
   }
 
+  function openStudentModal() {
+    setStudentFormError("");
+    setMessage("");
+    setModal("student");
+  }
+
   async function deleteStudent(id: string) {
     if (!confirm("Delete this student? This action cannot be undone.")) return;
     const response = await fetch(`/api/students/${id}`, { method: "DELETE" });
@@ -229,20 +237,41 @@ export default function AdminPage() {
   async function createStudent(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const res = await fetch("/api/students", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: form.get("name"), email: form.get("email"), password: form.get("password") || undefined,
-        studentId: form.get("studentId"), phone: form.get("phone"),
-        address: form.get("address"), status: form.get("status"),
-      }),
-    });
-    const data = await readJson(res);
-    if (!res.ok) { setMessage(data.error ?? "Unable to complete the student request."); return; }
-    setModal(null);
-    setMessage("Student created");
-    load();
+    const password = String(form.get("password") ?? "");
+    if (password !== form.get("confirmPassword")) {
+      setStudentFormError("The password and confirmation do not match.");
+      return;
+    }
+
+    setStudentFormError("");
+    setCreatingStudent(true);
+    try {
+      const res = await fetch("/api/students", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: form.get("name"),
+          email: form.get("email"),
+          password,
+          studentId: form.get("studentId"),
+          phone: form.get("phone"),
+          address: form.get("address"),
+          status: form.get("status"),
+        }),
+      });
+      const data = await readJson(res);
+      if (!res.ok) {
+        setStudentFormError(data.error ?? "Unable to create the student. Please try again.");
+        return;
+      }
+      setModal(null);
+      setMessage("Student account created successfully.");
+      load();
+    } catch {
+      setStudentFormError("Unable to connect to the server. Please try again.");
+    } finally {
+      setCreatingStudent(false);
+    }
   }
 
   async function createCourse(event: React.FormEvent<HTMLFormElement>) {
@@ -433,13 +462,13 @@ export default function AdminPage() {
                   {stats.recentEnrollments.map((enrollment) => <div key={enrollment.id} className="flex items-center gap-3 border-t border-slate-100 py-3 first:border-0"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">{enrollment.student.user.name.slice(0, 1)}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{enrollment.student.user.name}</p><p className="truncate text-xs text-slate-400">{enrollment.course.code} · {enrollment.course.title}</p></div><time className="shrink-0 text-xs text-slate-400">{new Date(enrollment.createdAt).toLocaleDateString("en-LK", { day: "numeric", month: "short", timeZone: "Asia/Colombo" })}</time></div>)}
                   {!stats.recentEnrollments.length && <p className="py-8 text-center text-sm text-slate-400">No enrollments yet</p>}
                 </div>
-                <div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-bold">Quick actions</h2><div className="mt-5 grid gap-3"><button onClick={() => setModal("student")} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><Plus size={18} className="text-blue-600" />Add new student</button><button onClick={() => setModal("course")} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><Plus size={18} className="text-blue-600" />Create course</button><button onClick={() => setModal("enroll")} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><GraduationCap size={18} className="text-blue-600" />Enroll student</button></div></div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-bold">Quick actions</h2><div className="mt-5 grid gap-3"><button onClick={openStudentModal} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><Plus size={18} className="text-blue-600" />Add new student</button><button onClick={() => setModal("course")} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><Plus size={18} className="text-blue-600" />Create course</button><button onClick={() => setModal("enroll")} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><GraduationCap size={18} className="text-blue-600" />Enroll student</button></div></div>
               </div>
             </>
           )}
 
           {tab === "students" && (
-            <><div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-2xl font-bold">Students</h1><p className="mt-1 text-sm text-slate-500">{studentTotal} records found</p></div><button onClick={() => setModal("student")} className="flex h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white"><Plus size={17} />Add student</button></div>
+            <><div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-2xl font-bold">Students</h1><p className="mt-1 text-sm text-slate-500">{studentTotal} records found</p></div><button onClick={openStudentModal} className="flex h-10 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white"><Plus size={17} />Add student</button></div>
               <div className="mb-4 flex flex-col gap-3 sm:flex-row"><div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} /><input value={search} onChange={(e) => { setStudentPage(1); setSearch(e.target.value); }} placeholder="Search name, email or ID" className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-blue-500" /></div><select value={status} onChange={(e) => { setStudentPage(1); setStatus(e.target.value); }} className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm"><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option><option value="GRADUATED">Graduated</option></select></div>
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
                 <div className="overflow-x-auto">
@@ -547,7 +576,51 @@ export default function AdminPage() {
       </section>
 
       {modal && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4"><div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"><div className="mb-5 flex items-center justify-between"><h2 className="text-xl font-bold">{modal === "student" ? "Add student" : modal === "course" ? "Create course" : modal === "edit-student" ? "Edit student" : modal === "view-student" ? "Student details" : modal === "edit-course" ? "Edit course" : modal === "view-course" ? "Course details" : "Enroll student"}</h2><button onClick={() => setModal(null)}><X size={20} /></button></div>
-        {modal === "student" && <form onSubmit={createStudent} className="grid gap-4 sm:grid-cols-2"><input name="name" required placeholder="Full name" className="h-11 rounded-lg border border-slate-200 px-3 text-sm sm:col-span-2" /><input name="email" required type="email" placeholder="Email address" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="studentId" required placeholder="Student ID" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><input name="password" type="password" minLength={6} placeholder="Password (leave blank for default)" className="h-11 rounded-lg border border-slate-200 px-3 text-sm sm:col-span-2" /><input name="phone" placeholder="Phone number" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" /><select name="status" className="h-11 rounded-lg border border-slate-200 px-3 text-sm"><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select><textarea name="address" placeholder="Address" className="min-h-20 rounded-lg border border-slate-200 p-3 text-sm sm:col-span-2" /><button className="h-11 rounded-lg bg-blue-600 text-sm font-semibold text-white sm:col-span-2">Create student</button></form>}
+        {modal === "student" && (
+          <form onSubmit={createStudent} className="grid gap-4 sm:grid-cols-2">
+            <label className="grid gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">
+              Full name
+              <input name="name" required minLength={2} autoComplete="name" placeholder="Student's full name" className="h-11 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium text-slate-700">
+              Email address
+              <input name="email" required type="email" autoComplete="email" placeholder="student@example.edu" className="h-11 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium text-slate-700">
+              Student ID
+              <input name="studentId" required minLength={2} placeholder="STU-2026-002" className="h-11 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">
+              Initial password
+              <input name="password" type="password" required minLength={12} maxLength={72} autoComplete="new-password" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{12,72}" title="Use 12+ characters with uppercase, lowercase, a number, and a symbol." className="h-11 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 sm:col-span-2" />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">
+              Confirm password
+              <input name="confirmPassword" type="password" required minLength={12} maxLength={72} autoComplete="new-password" className="h-11 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" />
+            </label>
+            <p className="text-xs text-slate-500 sm:col-span-2">Use at least 12 characters with uppercase, lowercase, a number, and a symbol. Give the student their initial password securely.</p>
+            <label className="grid gap-1.5 text-sm font-medium text-slate-700">
+              Phone number <span className="font-normal text-slate-400">Optional</span>
+              <input name="phone" type="tel" autoComplete="tel" placeholder="+94 77 000 0000" className="h-11 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" />
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium text-slate-700">
+              Account status
+              <select name="status" className="h-11 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10">
+                <option value="ACTIVE">Active</option>
+                <option value="INACTIVE">Inactive</option>
+                <option value="GRADUATED">Graduated</option>
+              </select>
+            </label>
+            <label className="grid gap-1.5 text-sm font-medium text-slate-700 sm:col-span-2">
+              Address <span className="font-normal text-slate-400">Optional</span>
+              <textarea name="address" placeholder="Student's address" className="min-h-20 rounded-lg border border-slate-200 p-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10" />
+            </label>
+            {studentFormError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{studentFormError}</p>}
+            <button disabled={creatingStudent} className="h-11 rounded-lg bg-blue-600 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2">
+              {creatingStudent ? "Creating student..." : "Create student"}
+            </button>
+          </form>
+        )}
         {modal === "course" && (
           <form onSubmit={createCourse} className="grid gap-4 sm:grid-cols-2">
             <input name="code" required placeholder="Course code" className="h-11 rounded-lg border border-slate-200 px-3 text-sm" />

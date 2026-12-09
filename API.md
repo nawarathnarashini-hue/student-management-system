@@ -51,13 +51,15 @@ Create student body:
 {
   "name": "Aarav Silva",
   "email": "aarav@example.edu",
-  "password": "Student@123",
+  "password": "Student@2026Secure!",
   "studentId": "STU-2026-002",
   "phone": "+94 77 000 0000",
   "address": "Colombo",
   "status": "ACTIVE"
 }
 ```
+
+Student creation requires an initial password of at least 12 characters with uppercase, lowercase, a number and a symbol. The password is hashed before storage; there is no shared default password.
 
 ## Courses
 

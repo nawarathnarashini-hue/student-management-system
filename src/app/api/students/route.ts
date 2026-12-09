@@ -4,11 +4,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { apiError } from "@/lib/api";
+import { strongPasswordSchema } from "@/lib/password";
 
 const createSchema = z.object({
   name: z.string().trim().min(2),
   email: z.email(),
-  password: z.string().min(6).optional(),
+  password: strongPasswordSchema,
   studentId: z.string().trim().min(2),
   phone: z.string().trim().optional(),
   address: z.string().trim().optional(),
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
     where: { studentId: data.studentId },
   });
   if (existingStudentId) return apiError("A student with this Student ID already exists", 409);
-  const password = await bcrypt.hash(data.password ?? "Student@123", 10);
+  const password = await bcrypt.hash(data.password, 12);
   try {
     const student = await prisma.student.create({
       data: {
