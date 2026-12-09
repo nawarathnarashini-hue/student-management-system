@@ -64,15 +64,17 @@ The database port is bound to `127.0.0.1` for local development. No credentials 
 
 ## Vercel deployment
 
-Set these variables in the Vercel project's Production environment before deploying:
+Set these variables in the Vercel project's environment settings before deploying. Add them to every environment you deploy to (Production, Preview, and Development as applicable):
 
-- `DATABASE_URL`: connection string for the production PostgreSQL database
-- `DIRECT_DATABASE_URL`: optional direct (non-pooled) database connection for running migrations; if unset, migrations use `DATABASE_URL`
+- `DATABASE_URL`: connection string for the PostgreSQL database. This is required by the app and seed step.
+- `DIRECT_DATABASE_URL`: direct (non-pooled) connection string for running migrations. If unset, migrations use `DATABASE_URL`.
 - `JWT_SECRET`: unique random value of at least 32 bytes
 - `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the initial administrator login; use a unique password meeting the 12-character, mixed-case, number and symbol policy
 - `SEED_STUDENT_PASSWORD`: a separate strong password for the sample student account
 
 Vercel uses the `vercel-build` script to apply Prisma migrations, generate the client, seed initial accounts/sample data and build the app. Keep the framework preset on Next.js and use the default build command, or explicitly set it to `npm run vercel-build`.
+
+In Vercel, open **Project → Settings → Environment Variables**, add `DATABASE_URL` (and preferably `DIRECT_DATABASE_URL`) with the PostgreSQL URLs from your database provider, and select the environment matching the deployment. Then redeploy. Do not use a `NEXT_PUBLIC_` prefix for database credentials. A missing database URL now stops the build with an explicit configuration error rather than Prisma's generic datasource error.
 
 If an admin already exists but its password needs resetting, pull the Production environment into an ignored local file, then run the one-time bootstrap command:
 

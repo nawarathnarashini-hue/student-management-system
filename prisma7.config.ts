@@ -3,12 +3,20 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+const databaseUrl = process.env["DIRECT_DATABASE_URL"] || process.env["DATABASE_URL"];
+
+if (!databaseUrl) {
+  throw new Error(
+    "Database URL is missing. Set DATABASE_URL in the Vercel environment for this deployment (and preferably DIRECT_DATABASE_URL for migrations).",
+  );
+}
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DIRECT_DATABASE_URL"] || process.env["DATABASE_URL"],
+    url: databaseUrl,
   },
 });
