@@ -21,7 +21,7 @@ async function seed() {
       `INSERT INTO "User" ("id","name","email","password","role","updatedAt")
        VALUES ('seed-admin','System Administrator',$1,$2,'ADMIN',NOW())
        ON CONFLICT ("email") DO UPDATE SET
-         "name"=EXCLUDED."name","role"='ADMIN',"updatedAt"=NOW()
+         "name"=EXCLUDED."name","password"=EXCLUDED."password","role"='ADMIN',"updatedAt"=NOW()
        RETURNING "id"`,
       [adminEmail, adminHash],
     );
@@ -29,7 +29,7 @@ async function seed() {
     const student = await pool.query(
       `INSERT INTO "User" ("id","name","email","password","role","updatedAt")
        VALUES ('seed-student','Aarav Silva','student@educore.edu',$1,'STUDENT',NOW())
-       ON CONFLICT ("email") DO UPDATE SET "name"=EXCLUDED."name"
+       ON CONFLICT ("email") DO UPDATE SET "name"=EXCLUDED."name","password"=EXCLUDED."password"
        RETURNING "id"`,
       [studentHash],
     );

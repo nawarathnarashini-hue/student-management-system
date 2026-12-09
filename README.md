@@ -72,6 +72,8 @@ Set these variables in the Vercel project's environment settings before deployin
 - `ADMIN_EMAIL` and `ADMIN_PASSWORD`: the initial administrator login; use a unique password meeting the 12-character, mixed-case, number and symbol policy
 - `SEED_STUDENT_PASSWORD`: a separate strong password for the sample student account
 
+The seed synchronizes the admin email and password to these environment values on every deployment. To change the admin login, update `ADMIN_EMAIL` and `ADMIN_PASSWORD` in Vercel and redeploy. Use those exact values on the login page.
+
 Vercel uses the `vercel-build` script to apply Prisma migrations, generate the client, seed initial accounts/sample data and build the app. Keep the framework preset on Next.js and use the default build command, or explicitly set it to `npm run vercel-build`.
 
 In Vercel, open **Project → Settings → Environment Variables**, add `DATABASE_URL` (and preferably `DIRECT_DATABASE_URL`) with the PostgreSQL URLs from your database provider, and select the environment matching the deployment. Then redeploy. Do not use a `NEXT_PUBLIC_` prefix for database credentials. A missing database URL now stops the build with an explicit configuration error rather than Prisma's generic datasource error.
