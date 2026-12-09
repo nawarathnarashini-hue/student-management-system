@@ -1,8 +1,11 @@
 import "server-only";
 
+import { createHash, randomUUID } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
+
+export const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export type AuthPayload = {
   sub: string;
@@ -11,15 +14,23 @@ export type AuthPayload = {
   role: "ADMIN" | "STUDENT";
 };
 
-const secret = () =>
-  new TextEncoder().encode(
-    process.env.JWT_SECRET ?? "development-secret-change-in-production",
-  );
+const secret = () => {
+  const value = process.env.JWT_SECRET;
+  if (!value || new TextEncoder().encode(value).length < 32) {
+    throw new Error("JWT_SECRET must be set to at least 32 bytes.");
+  }
+  return new TextEncoder().encode(value);
+};
+
+export function hashRefreshToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
 
 export async function signAccessToken(payload: AuthPayload) {
   return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
+    .setJti(randomUUID())
     .setIssuedAt()
     .setExpirationTime("15m")
     .sign(secret());
@@ -29,6 +40,7 @@ export async function signRefreshToken(payload: AuthPayload) {
   return new SignJWT({ ...payload })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
+    .setJti(randomUUID())
     .setIssuedAt()
     .setExpirationTime("7d")
     .sign(secret());
@@ -58,6 +70,12 @@ export function setAuthCookies(
     path: "/",
     maxAge: 7 * 24 * 60 * 60,
   });
+  return response;
+}
+
+export function clearAuthCookies(response: NextResponse) {
+  response.cookies.delete("access_token");
+  response.cookies.delete("refresh_token");
   return response;
 }
 

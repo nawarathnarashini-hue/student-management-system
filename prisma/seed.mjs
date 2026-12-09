@@ -45,6 +45,76 @@ async function seed() {
      WHERE EXISTS (SELECT 1 FROM "Student" WHERE "id"='seed-student-profile')
      ON CONFLICT ("studentId","courseId") DO NOTHING`,
   );
+
+  const todayParts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Colombo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type) => todayParts.find((item) => item.type === type)?.value ?? "";
+  const todayKey = `${part("year")}-${part("month")}-${part("day")}`;
+  const colomboDateTime = (daysFromToday, hour, minute = 0) => {
+    const date = new Date(`${todayKey}T12:00:00.000Z`);
+    date.setUTCDate(date.getUTCDate() + daysFromToday);
+    const key = date.toISOString().slice(0, 10);
+    const localValue = `${key}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+05:30`;
+    return new Date(localValue).toISOString();
+  };
+  const sampleEvents = [
+    {
+      id: "seed-calendar-class",
+      title: "Introduction to Computing",
+      description: "Weekly lecture and lab briefing.",
+      category: "CLASS",
+      location: "Room A1",
+      startAt: colomboDateTime(1, 9),
+      endAt: colomboDateTime(1, 10, 30),
+      courseId: "seed-course-1",
+    },
+    {
+      id: "seed-calendar-assignment",
+      title: "Programming fundamentals assignment",
+      description: "Submit the completed programming exercise.",
+      category: "ASSIGNMENT",
+      location: "Online submission",
+      startAt: colomboDateTime(5, 23),
+      endAt: colomboDateTime(5, 23, 30),
+      courseId: "seed-course-1",
+    },
+    {
+      id: "seed-calendar-exam",
+      title: "Computing midterm examination",
+      description: "Bring your student identification.",
+      category: "EXAM",
+      location: "Examination Hall",
+      startAt: colomboDateTime(9, 9),
+      endAt: colomboDateTime(9, 11),
+      courseId: "seed-course-1",
+    },
+    {
+      id: "seed-calendar-holiday",
+      title: "Academic holiday",
+      description: "No scheduled classes.",
+      category: "HOLIDAY",
+      location: null,
+      startAt: colomboDateTime(15, 0),
+      endAt: colomboDateTime(15, 23, 59),
+      courseId: null,
+    },
+  ];
+  for (const event of sampleEvents) {
+    await pool.query(
+      `INSERT INTO "CalendarEvent" ("id","title","description","category","location","startAt","endAt","courseId","updatedAt")
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())
+       ON CONFLICT ("id") DO UPDATE SET
+         "title"=EXCLUDED."title","description"=EXCLUDED."description","category"=EXCLUDED."category",
+         "location"=EXCLUDED."location","startAt"=EXCLUDED."startAt","endAt"=EXCLUDED."endAt",
+         "courseId"=EXCLUDED."courseId","updatedAt"=NOW()`,
+      [event.id, event.title, event.description, event.category, event.location, event.startAt, event.endAt, event.courseId],
+    );
+  }
+
   console.log("Seed completed:", admin.rows[0].id ? "admin and sample data ready" : "ready");
   await pool.end();
 }

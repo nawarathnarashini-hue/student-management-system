@@ -4,25 +4,41 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { apiError } from "@/lib/api";
+import { strongPasswordSchema } from "@/lib/password";
 
 const createSchema = z.object({
   name: z.string().trim().min(2),
   email: z.email(),
-  password: z.string().min(6).optional(),
+  password: strongPasswordSchema,
   studentId: z.string().trim().min(2),
   phone: z.string().trim().optional(),
   address: z.string().trim().optional(),
   status: z.enum(["ACTIVE", "INACTIVE", "GRADUATED"]).optional(),
 });
 
+const listQuerySchema = z.object({
+  search: z.string().trim().default(""),
+  status: z.enum(["ACTIVE", "INACTIVE", "GRADUATED"]).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(10),
+});
+
 export async function GET(request: NextRequest) {
   if (!(await requireRole(request, ["ADMIN"]))) return apiError("Forbidden", 403);
-  const search = request.nextUrl.searchParams.get("search")?.trim() ?? "";
-  const status = request.nextUrl.searchParams.get("status");
-  const page = Math.max(1, Number(request.nextUrl.searchParams.get("page") ?? 1));
-  const pageSize = Math.min(50, Math.max(1, Number(request.nextUrl.searchParams.get("pageSize") ?? 10)));
+  const parsedQuery = listQuerySchema.safeParse({
+    search: request.nextUrl.searchParams.get("search") ?? undefined,
+    status: request.nextUrl.searchParams.get("status") === "ALL"
+      ? undefined
+      : request.nextUrl.searchParams.get("status") ?? undefined,
+    page: request.nextUrl.searchParams.get("page") ?? undefined,
+    pageSize: request.nextUrl.searchParams.get("pageSize") ?? undefined,
+  });
+  if (!parsedQuery.success) {
+    return apiError(parsedQuery.error.issues[0]?.message ?? "Invalid student query");
+  }
+  const { search, status, page, pageSize } = parsedQuery.data;
   const where = {
-    ...(status && status !== "ALL" ? { status: status as "ACTIVE" | "INACTIVE" | "GRADUATED" } : {}),
+    ...(status ? { status } : {}),
     ...(search
       ? {
           OR: [
@@ -36,7 +52,7 @@ export async function GET(request: NextRequest) {
   const [items, total] = await Promise.all([
     prisma.student.findMany({
       where,
-      include: { user: true, enrollments: { include: { course: true } } },
+      include: { user: { select: { name: true, email: true } }, enrollments: { include: { course: true } } },
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
@@ -61,7 +77,7 @@ export async function POST(request: NextRequest) {
     where: { studentId: data.studentId },
   });
   if (existingStudentId) return apiError("A student with this Student ID already exists", 409);
-  const password = await bcrypt.hash(data.password ?? "Student@123", 10);
+  const password = await bcrypt.hash(data.password, 12);
   try {
     const student = await prisma.student.create({
       data: {
@@ -78,7 +94,7 @@ export async function POST(request: NextRequest) {
           },
         },
       },
-      include: { user: true, enrollments: { include: { course: true } } },
+      include: { user: { select: { name: true, email: true } }, enrollments: { include: { course: true } } },
     });
     return NextResponse.json(student, { status: 201 });
   } catch (error) {
