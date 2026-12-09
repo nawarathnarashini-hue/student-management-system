@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   BarChart3, BookOpen, GraduationCap, LayoutDashboard, LogOut,
@@ -31,10 +31,38 @@ type Course = {
   _count?: { enrollments: number };
 };
 
+type DashboardStats = {
+  students: number;
+  courses: number;
+  enrollments: number;
+  activeStudents: number;
+  recentStudents: Array<{
+    id: string;
+    studentId: string;
+    status: string;
+    user: { name: string; email: string };
+  }>;
+  recentEnrollments: Array<{
+    id: string;
+    createdAt: string;
+    student: { studentId: string; user: { name: string } };
+    course: { code: string; title: string };
+  }>;
+  enrollmentTrend: Array<{ label: string; count: number }>;
+};
+
 export default function AdminPage() {
   const router = useRouter();
   const [tab, setTab] = useState<"dashboard" | "students" | "courses">("dashboard");
-  const [stats, setStats] = useState({ students: 0, courses: 0, enrollments: 0, activeStudents: 0 });
+  const [stats, setStats] = useState<DashboardStats>({
+    students: 0,
+    courses: 0,
+    enrollments: 0,
+    activeStudents: 0,
+    recentStudents: [],
+    recentEnrollments: [],
+    enrollmentTrend: [],
+  });
   const [students, setStudents] = useState<Student[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
   const [search, setSearch] = useState("");
@@ -66,7 +94,13 @@ export default function AdminPage() {
     }
   }
 
-  async function load() {
+  function courseImage(course: Course) {
+    if (/CS|COMPUT|SOFTWARE/i.test(`${course.code} ${course.title}`)) return "/course-cs.svg";
+    if (/BUSINESS|MANAGEMENT|MARKETING/i.test(`${course.code} ${course.title}`)) return "/course-business.svg";
+    return "/course-language.svg";
+  }
+
+  const load = useCallback(async () => {
     const [statsRes, studentsRes, coursesRes] = await Promise.all([
       fetch("/api/stats"),
       fetch(`/api/students?search=${encodeURIComponent(search)}&status=${status}&page=${studentPage}&pageSize=10`),
@@ -87,13 +121,23 @@ export default function AdminPage() {
       setCourses(data.items);
       setCourseTotal(data.total);
     }
-  }
+  }, [
+    coursePage,
+    courseSearch,
+    courseStatus,
+    courseType,
+    router,
+    search,
+    status,
+    studentPage,
+  ]);
 
-  useEffect(() => { load(); }, []);
   useEffect(() => {
-    const timer = setTimeout(load, 250);
+    const timer = setTimeout(() => {
+      void load();
+    }, 250);
     return () => clearTimeout(timer);
-  }, [search, status, studentPage, courseSearch, courseStatus, courseType, coursePage]);
+  }, [load]);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -227,12 +271,16 @@ export default function AdminPage() {
     { id: "students" as const, label: "Students", icon: Users },
     { id: "courses" as const, label: "Courses", icon: BookOpen },
   ];
-  const statCards: Array<{ label: string; value: number; icon: LucideIcon; color: string }> = [
-    { label: "Total students", value: stats.students, icon: Users, color: "blue" },
-    { label: "Active students", value: stats.activeStudents, icon: GraduationCap, color: "emerald" },
-    { label: "Total courses", value: stats.courses, icon: BookOpen, color: "violet" },
-    { label: "Enrollments", value: stats.enrollments, icon: BarChart3, color: "orange" },
+  const statCards: Array<{ label: string; value: number; icon: LucideIcon; style: string }> = [
+    { label: "Total students", value: stats.students, icon: Users, style: "bg-blue-50 text-blue-600" },
+    { label: "Active students", value: stats.activeStudents, icon: GraduationCap, style: "bg-emerald-50 text-emerald-600" },
+    { label: "Total courses", value: stats.courses, icon: BookOpen, style: "bg-violet-50 text-violet-600" },
+    { label: "Enrollments", value: stats.enrollments, icon: BarChart3, style: "bg-orange-50 text-orange-600" },
   ];
+  const maxEnrollmentCount = Math.max(
+    1,
+    ...stats.enrollmentTrend.map((month) => month.count),
+  );
 
   return (
     <main className="min-h-screen bg-[#f4f7fb] text-slate-900">
@@ -266,18 +314,34 @@ export default function AdminPage() {
             <>
               <div className="mb-6 flex items-end justify-between"><div><h1 className="text-2xl font-bold">Good day, Administrator</h1><p className="mt-1 text-sm text-slate-500">Here is what is happening across your institution.</p></div></div>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {statCards.map(({ label, value, icon: Icon, color }) => (
+                {statCards.map(({ label, value, icon: Icon, style }) => (
                   <div key={label} className="rounded-2xl border border-slate-200 bg-white p-5">
-                    <div className={`mb-5 grid h-10 w-10 place-items-center rounded-xl bg-${color}-50 text-${color}-600`}><Icon size={20} /></div>
+                    <div className={`mb-5 grid h-10 w-10 place-items-center rounded-xl ${style}`}><Icon size={20} /></div>
                     <p className="text-sm text-slate-500">{label}</p><p className="mt-1 text-3xl font-bold">{value}</p>
                   </div>
                 ))}
               </div>
-              <div className="mt-6 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+              <div className="mt-6 grid gap-6 xl:grid-cols-2">
                 <div className="rounded-2xl border border-slate-200 bg-white p-5">
                   <div className="mb-5 flex items-center justify-between"><h2 className="font-bold">Recent students</h2><button onClick={() => setTab("students")} className="text-sm font-semibold text-blue-600">View all</button></div>
-                  {students.slice(0, 5).map((student) => <div key={student.id} className="flex items-center border-t border-slate-100 py-3 first:border-0"><div className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-sm font-bold">{student.user.name[0]}</div><div className="ml-3"><p className="text-sm font-semibold">{student.user.name}</p><p className="text-xs text-slate-400">{student.studentId}</p></div><span className="ml-auto text-xs text-slate-500">{student.status}</span></div>)}
-                  {!students.length && <p className="py-8 text-center text-sm text-slate-400">No students yet</p>}
+                  {stats.recentStudents.map((student) => <div key={student.id} className="flex items-center border-t border-slate-100 py-3 first:border-0"><div className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-sm font-bold">{student.user.name[0]}</div><div className="ml-3 min-w-0"><p className="truncate text-sm font-semibold">{student.user.name}</p><p className="text-xs text-slate-400">{student.studentId}</p></div><span className="ml-auto text-xs text-slate-500">{student.status}</span></div>)}
+                  {!stats.recentStudents.length && <p className="py-8 text-center text-sm text-slate-400">No students yet</p>}
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <div className="mb-5 flex items-center justify-between"><div><h2 className="font-bold">Enrollment activity</h2><p className="mt-1 text-xs text-slate-400">New enrollments over the last 6 months</p></div><span className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">Monthly</span></div>
+                  <div className="flex h-40 items-end gap-3 border-b border-slate-100 px-2">
+                    {stats.enrollmentTrend.map((month) => {
+                      const height = month.count === 0 ? 4 : Math.max(12, (month.count / maxEnrollmentCount) * 100);
+                      return <div key={month.label} className="flex h-full flex-1 flex-col items-center justify-end gap-2"><span className="text-[11px] font-semibold text-slate-500">{month.count}</span><div className="w-full max-w-10 rounded-t-md bg-blue-500 transition-all" style={{ height: `${height}%` }} title={`${month.label}: ${month.count} enrollments`} /><span className="pb-2 text-[11px] text-slate-400">{month.label}</span></div>;
+                    })}
+                  </div>
+                </div>
+              </div>
+              <div className="mt-6 grid gap-6 xl:grid-cols-2">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <div className="mb-4 flex items-center justify-between"><div><h2 className="font-bold">Recent enrollments</h2><p className="mt-1 text-xs text-slate-400">Latest course registrations</p></div><BookOpen size={18} className="text-blue-500" /></div>
+                  {stats.recentEnrollments.map((enrollment) => <div key={enrollment.id} className="flex items-center gap-3 border-t border-slate-100 py-3 first:border-0"><div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue-50 text-xs font-bold text-blue-700">{enrollment.student.user.name.slice(0, 1)}</div><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{enrollment.student.user.name}</p><p className="truncate text-xs text-slate-400">{enrollment.course.code} · {enrollment.course.title}</p></div><time className="shrink-0 text-xs text-slate-400">{new Date(enrollment.createdAt).toLocaleDateString("en-LK", { day: "numeric", month: "short", timeZone: "Asia/Colombo" })}</time></div>)}
+                  {!stats.recentEnrollments.length && <p className="py-8 text-center text-sm text-slate-400">No enrollments yet</p>}
                 </div>
                 <div className="rounded-2xl border border-slate-200 bg-white p-5"><h2 className="font-bold">Quick actions</h2><div className="mt-5 grid gap-3"><button onClick={() => setModal("student")} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><Plus size={18} className="text-blue-600" />Add new student</button><button onClick={() => setModal("course")} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><Plus size={18} className="text-blue-600" />Create course</button><button onClick={() => setModal("enroll")} className="flex h-12 items-center gap-3 rounded-xl border border-slate-200 px-4 text-sm font-semibold hover:border-blue-300"><GraduationCap size={18} className="text-blue-600" />Enroll student</button></div></div>
               </div>
@@ -294,7 +358,7 @@ export default function AdminPage() {
           {tab === "courses" && (
             <><div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-2xl font-bold">Courses</h1><p className="mt-1 text-sm text-slate-500">{courseTotal} courses</p></div><div className="flex gap-2"><button onClick={() => setModal("enroll")} className="flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold"><GraduationCap size={17} />Enroll</button><button onClick={() => setModal("course")} className="flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white"><Plus size={17} />Add course</button></div></div>
               <div className="mb-4 grid gap-3 md:grid-cols-[1fr_180px_180px]"><div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={17} /><input value={courseSearch} onChange={(e) => { setCoursePage(1); setCourseSearch(e.target.value); }} placeholder="Search code, title or instructor" className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none focus:border-blue-500" /></div><select value={courseStatus} onChange={(e) => { setCoursePage(1); setCourseStatus(e.target.value); }} className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm"><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select><select value={courseType} onChange={(e) => { setCoursePage(1); setCourseType(e.target.value); }} className="h-11 rounded-xl border border-slate-200 bg-white px-4 text-sm"><option value="ALL">All types</option><option value="CORE">Core</option><option value="ELECTIVE">Elective</option><option value="PRACTICAL">Practical</option><option value="ONLINE">Online</option></select></div>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{courses.map((course) => <article key={course.id} className="rounded-2xl border border-slate-200 bg-white p-5"><div className="flex items-start justify-between"><div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-600"><BookOpen size={19} /></div><div className="flex gap-1"><button title="View" onClick={() => { setSelectedCourse(course); setModal("view-course"); }} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:text-blue-600"><Eye size={15} /></button><button title="Edit" onClick={() => { setSelectedCourse(course); setModal("edit-course"); }} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:text-blue-600"><Pencil size={15} /></button><button title="Delete" onClick={() => deleteCourse(course.id)} className="grid h-8 w-8 place-items-center rounded-lg border border-red-100 text-red-500 hover:bg-red-50"><X size={15} /></button></div></div><div className="mt-5 flex items-center justify-between"><p className="text-xs font-bold text-blue-600">{course.code}</p><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{course.courseType ?? "CORE"}</span></div><h2 className="mt-1 font-bold">{course.title}</h2><p className="mt-2 text-sm text-slate-500">{course.instructor} · {course.credits} credits</p><div className="mt-5 border-t border-slate-100 pt-4 text-sm text-slate-500"><span className="font-semibold text-slate-800">{course._count?.enrollments ?? 0}</span> / {course.capacity} enrolled</div></article>)}</div>{!courses.length && <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-400">No courses match your filters</div>}<div className="mt-5 flex items-center justify-between text-sm"><span className="text-slate-500">Page {coursePage} of {Math.max(1, Math.ceil(courseTotal / 9))}</span><div className="flex gap-2"><button disabled={coursePage === 1} onClick={() => setCoursePage((page) => page - 1)} className="rounded-lg border bg-white px-3 py-2 disabled:opacity-40">Previous</button><button disabled={coursePage >= Math.ceil(courseTotal / 9)} onClick={() => setCoursePage((page) => page + 1)} className="rounded-lg border bg-white px-3 py-2 disabled:opacity-40">Next</button></div></div></>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{courses.map((course) => <article key={course.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"><img src={courseImage(course)} alt="" className="h-36 w-full object-cover" /><div className="p-5"><div className="flex items-start justify-between"><div><p className="text-xs font-bold text-blue-600">{course.code}</p><h2 className="mt-1 font-bold">{course.title}</h2></div><div className="flex gap-1"><button title="View" onClick={() => { setSelectedCourse(course); setModal("view-course"); }} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:text-blue-600"><Eye size={15} /></button><button title="Edit" onClick={() => { setSelectedCourse(course); setModal("edit-course"); }} className="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 text-slate-500 hover:text-blue-600"><Pencil size={15} /></button><button title="Delete" onClick={() => deleteCourse(course.id)} className="grid h-8 w-8 place-items-center rounded-lg border border-red-100 text-red-500 hover:bg-red-50"><X size={15} /></button></div></div><div className="mt-3 flex items-center justify-between"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600">{course.courseType ?? "CORE"}</span><p className="text-sm text-slate-500">{course.credits} credits</p></div><p className="mt-3 text-sm text-slate-500">{course.instructor}</p><div className="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-500"><span className="font-semibold text-slate-800">{course._count?.enrollments ?? 0}</span> / {course.capacity} enrolled</div></div></article>)}</div>{!courses.length && <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center text-sm text-slate-400">No courses match your filters</div>}<div className="mt-5 flex items-center justify-between text-sm"><span className="text-slate-500">Page {coursePage} of {Math.max(1, Math.ceil(courseTotal / 9))}</span><div className="flex gap-2"><button disabled={coursePage === 1} onClick={() => setCoursePage((page) => page - 1)} className="rounded-lg border bg-white px-3 py-2 disabled:opacity-40">Previous</button><button disabled={coursePage >= Math.ceil(courseTotal / 9)} onClick={() => setCoursePage((page) => page + 1)} className="rounded-lg border bg-white px-3 py-2 disabled:opacity-40">Next</button></div></div></>
           )}
         </div>
       </section>
